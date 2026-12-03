@@ -283,7 +283,7 @@ function renderBar() {
   $('#rd').innerHTML = (inGame ? `Runde ${S.round} / ${S.rounds} · Raum ${esc(S.code)}` : 'Raum ' + esc(S.code)) + ' <button class="ghost small" data-act="leave" title="Raum verlassen" aria-label="Raum verlassen">✕</button>';
   b.innerHTML = S.players.map((p) => {
     const tags = [p.id === S.me.id ? 'du' : '', p.host ? 'Host' : '', p.writer ? 'schreibt' : '', p.waiting ? 'ab nächster Runde' : '', p.away ? 'weg' : ''].filter(Boolean).join(' · ');
-    return `<div class="chip${p.done ? ' ok' : ''}${p.away ? ' away' : ''}"><span class="av" style="background:var(--p${p.color % 8})">${esc(p.name[0].toUpperCase())}</span><span><b>${esc(p.name)}</b>${tags ? `<small>${esc(tags)}</small>` : ''}</span>${p.score !== null ? `<em>${p.score}</em>` : ''}${p.done ? '<i>✓</i>' : ''}</div>`;
+    return `<div class="chip${p.done ? ' ok' : ''}${p.away ? ' away' : ''}"><span class="av c${p.color % 8}">${esc(p.name[0].toUpperCase())}</span><span><b>${esc(p.name)}</b>${tags ? `<small>${esc(tags)}</small>` : ''}</span>${p.score !== null ? `<em>${p.score}</em>` : ''}${p.done ? '<i>✓</i>' : ''}</div>`;
   }).join('');
 }
 

@@ -70,3 +70,4 @@ label.f{font-weight:800}
 .status{color:var(--mu);font-weight:800}
 .conn{background:var(--ye);color:var(--ink);font-weight:800;border-radius:99px;box-shadow:0 6px 20px #00000066}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.c0{background:var(--p0)}.c1{background:var(--p1)}.c2{background:var(--p2)}.c3{background:var(--p3)}.c4{background:var(--p4)}.c5{background:var(--p5)}.c6{background:var(--p6)}.c7{background:var(--p7)}
