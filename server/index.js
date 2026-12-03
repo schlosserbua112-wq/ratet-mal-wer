@@ -103,7 +103,11 @@ export function createApp({ graceMs = 15000, katalog = null } = {}) {
     if (rooms.size >= MAX_ROOMS) throw new GameError('Gerade sind zu viele Räume offen.', 503);
     const code = newRoomCode(new Set(rooms.keys()));
     const entry = { streams: new Set(), pending: false };
-    entry.room = new Room({ code, getAussagen, graceMs, onChange: () => broadcast(entry) });
+    entry.room = new Room({
+      code, getAussagen, graceMs, onChange: () => broadcast(entry),
+      // Nerv-Effekte gehen als eigenes Event an alle im Raum; der Client entscheidet, ob er gemeint ist.
+      onNerv: (ev) => { const d = `event: nerv\ndata: ${JSON.stringify(ev)}\n\n`; for (const s of entry.streams) s.res.write(d); },
+    });
     rooms.set(code, entry);
     return entry;
   }

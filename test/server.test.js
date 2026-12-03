@@ -17,7 +17,7 @@ const post = async (base, path, body, token) => {
 // Liest Server-Sent Events und gibt jeweils den neuesten Zustand zurück.
 function stream(base, code, token) {
   const ctrl = new AbortController();
-  const s = { last: null, waiters: [], close: () => ctrl.abort() };
+  const s = { last: null, nerv: [], waiters: [], close: () => ctrl.abort() };
   fetch(`${base}/api/rooms/${code}/events?token=${token}`, { signal: ctrl.signal }).then(async (res) => {
     s.status = res.status;
     const dec = new TextDecoder(); let buf = '';
@@ -29,6 +29,7 @@ function stream(base, code, token) {
           const ev = buf.slice(0, i); buf = buf.slice(i + 2);
           const data = ev.split('\n').filter((l) => l.startsWith('data: ')).map((l) => l.slice(6)).join('\n');
           if (!data) continue;
+          if (ev.split('\n').includes('event: nerv')) { s.nerv.push(JSON.parse(data)); continue; }
           s.last = JSON.parse(data);
           s.waiters = s.waiters.filter((w) => !w(s.last));
         }
@@ -68,7 +69,7 @@ test('HTTP: Fehlerfälle', async () => {
 });
 
 test('HTTP + SSE: ganze Runde mit drei Spielern und Reconnect', async () => {
-  const { base, stop } = await start();
+  const { server, base, stop } = await start();
   const a = (await post(base, '/api/rooms', { name: 'Anna' })).data;
   const code = a.code.toLowerCase(); // Code ist unabhängig von Groß-/Kleinschreibung
   const b = (await post(base, `/api/rooms/${code}/join`, { name: 'Ben' })).data;
@@ -92,6 +93,16 @@ test('HTTP + SSE: ganze Runde mit drei Spielern und Reconnect', async () => {
   S[gids[1]].close();
   S[gids[1]] = stream(base, a.code, tok[gids[1]]);
   await S[gids[1]].until((x) => x.phase === 'write');
+
+  // Nerven: ohne Punkte 402, mit Punkten kommt das Event bei allen an
+  let nr = await post(base, `/api/rooms/${a.code}/action`, { type: 'nerv', kind: 'troete' }, tok[gids[0]]);
+  assert.equal(nr.status, 402);
+  server.rooms.get(a.code).room.players.get(gids[0]).score = 2;
+  nr = await post(base, `/api/rooms/${a.code}/action`, { type: 'nerv', kind: 'troete' }, tok[gids[0]]);
+  assert.equal(nr.status, 200);
+  await S[gids[0]].until((x) => x.players.find((p) => p.id === gids[0]).score === 1);
+  for (let i = 0; i < 50 && !S[wid].nerv.length; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(S[wid].nerv[0].kind, 'troete');
 
   await post(base, `/api/rooms/${a.code}/action`, { type: 'answer', text: 'Im Dunkeln den Kühlschrank finden' }, tok[wid]);
   await S[gids[0]].until((x) => x.phase === 'bluff');

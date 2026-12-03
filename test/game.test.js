@@ -178,3 +178,44 @@ test('Eigene Aussagenquelle wird beim Start genutzt', () => {
   assert.ok(own.includes(room.rd.statement));
   cleanup(room);
 });
+
+test('Schreiber nerven: nur Rater in der Schreibphase, kostet Punkte, Pause, Einstellung', async () => {
+  const evs = [];
+  const room = new Room({ code: 'TEST', graceMs: 60_000, onNerv: (e) => evs.push(e) });
+  const ps = ['Anna', 'Ben', 'Cem'].map((n) => room.addPlayer(n));
+  ps.forEach((p) => room.connect(p));
+  assert.throws(() => room.action(ps[1], { type: 'nerv', kind: 'troete' }), /nicht möglich/, 'nicht in der Lobby');
+  room.action(ps[0], { type: 'start' });
+  const w = ps.find((p) => p.id === room.rd.writerId), [g, h] = ps.filter((p) => p !== w);
+  assert.throws(() => room.action(w, { type: 'nerv', kind: 'troete' }), /nicht möglich/, 'Schreiber nervt sich nicht selbst');
+  assert.throws(() => room.action(g, { type: 'nerv', kind: 'troete' }), /fehlen dir Punkte/, 'ohne Punkte geht nichts');
+  g.score = 5; h.score = 1;
+  assert.throws(() => room.action(g, { type: 'nerv', kind: 'gibtsnicht' }), /gibt es nicht/);
+  assert.throws(() => room.action(g, { type: 'nerv', kind: 'constructor' }), /gibt es nicht/);
+  room.action(g, { type: 'nerv', kind: 'flacker' });
+  assert.equal(g.score, 2); assert.equal(g.spent, 3);
+  assert.deepEqual(evs.map((e) => [e.kind, e.from, e.round, e.preis]), [['flacker', g.name, room.rd.id, 3]]);
+  assert.throws(() => room.action(g, { type: 'nerv', kind: 'troete' }), (e) => e.status === 429, 'Pause pro Spieler');
+  assert.throws(() => room.action(h, { type: 'nerv', kind: 'spiegel' }), /fehlen/);
+  await new Promise((r) => setTimeout(r, 300));
+  room.action(h, { type: 'nerv', kind: 'troete' });
+  assert.equal(h.score, 0);
+  assert.equal(evs.length, 2);
+  // Host stellt in der nächsten Lobby auf "ohne Flackern" und "aus"
+  room.action(ps[0], { type: 'skip' });
+  room.phase = 'lobby'; room.rd = null;
+  room.action(room.players.get(room.hostId), { type: 'settings', nerv: 'sanft' });
+  assert.throws(() => room.action(room.players.get(room.hostId), { type: 'settings', nerv: 'x' }), /Nerv-Einstellung/);
+  room.action(room.players.get(room.hostId), { type: 'start' });
+  const g2 = ps.find((p) => p.id !== room.rd.writerId);
+  g2.score = 9; g2.nervAt = 0; room.nervAt = 0;
+  assert.throws(() => room.action(g2, { type: 'nerv', kind: 'flacker' }), /Flackern ist .* aus/);
+  room.action(g2, { type: 'nerv', kind: 'beben' });
+  assert.equal(g2.score, 7);
+  room.phase = 'lobby'; room.rd = null;
+  room.action(room.players.get(room.hostId), { type: 'settings', nerv: 'aus' });
+  room.action(room.players.get(room.hostId), { type: 'start' });
+  const g3 = ps.find((p) => p.id !== room.rd.writerId); g3.score = 9; g3.nervAt = 0;
+  assert.throws(() => room.action(g3, { type: 'nerv', kind: 'troete' }), /ausgeschaltet/);
+  cleanup(room);
+});

@@ -27,6 +27,26 @@ Ein zufälliger Spieler, der **Schreiber**, bekommt heimlich eine Aussage und de
 
 Am Ende gibt es eine Rangliste mit den Titeln **„Gedankenleser“** (am häufigsten richtig) und **„Bluff-Profi“** (die meisten reingelegt).
 
+### Schreiber nerven
+
+Während der Schreiber seine Antwort tippt, können die anderen ihre **Punkte einlösen**, um ihn zu stören. Jeder Effekt kostet 1 bis 3 Punkte vom eigenen Punktestand (in der ersten Runde hat also noch niemand etwas zum Ausgeben):
+
+| Effekt | Kosten | Was passiert beim Schreiber |
+|---|---|---|
+| 📯 Tröte | 1 | Lautes Tröten, der Inhalt quetscht sich |
+| ⏰ Zeitdruck | 1 | Ein falscher Countdown tickt runter |
+| 🪰 Fliege | 1 | Eine Fliege summt über den Bildschirm, antippen erschlägt sie |
+| 📝 Klebezettel | 1 | Ein Zettel mit einem Spruch klebt auf dem Bildschirm, antippen reißt ihn ab |
+| 💥 Erdbeben | 2 | Alles wackelt und rumpelt, Handys vibrieren |
+| 🧈 Rutschig | 2 | 8 Sekunden lang verrutscht der Inhalt bei jedem Klick und Tastendruck |
+| 🏃 Knopf flieht | 2 | Der Abschicken-Knopf weicht bis zu 4-mal aus |
+| 🙃 Kopfstand | 3 | Der Inhalt steht kurz gespiegelt oder auf dem Kopf |
+| ⚡ Flackern | 3 | Der Bildschirm flackert 2 Sekunden lang |
+
+Der getippte Text geht dabei nie verloren, Effekte hören nach ein paar Sekunden auf, und Enter schickt immer ab. Pro Spieler gibt es nach jedem Effekt 1,5 Sekunden Pause. Am Ende gibt es zusätzlich den Titel **„Nervensäge“** für die meisten verbratenen Punkte. Töne kommen per Web Audio direkt aus dem Browser.
+
+Der Host stellt in der Lobby ein: **An, mit Flackern** (Standard), **An, ohne Flackern** oder **Aus**. Das Flackern bleibt bei 2 Wechseln pro Sekunde, ohne rotes Blitzen, mit mindestens 5 Sekunden Pause zwischen zwei Flacker-Effekten. Ist im System „Bewegung reduzieren“ eingeschaltet, gibt es weder Flackern noch Wackeln, nur die Töne.
+
 ### Einstellungen und Sonderfälle
 
 - **Promis & Fantasiefiguren** wie „Toaster-Toni“, „Oma Gerda“ oder „Goldfisch Günther“ als zusätzliche Ziele (Schalter in der Lobby, standardmäßig an). Bei „Person raten“ mit nur 2 Spielern sind sie automatisch dabei.

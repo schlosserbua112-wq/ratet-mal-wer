@@ -1,12 +1,16 @@
 // Client für "Petze". Der Server hält die Spiellogik;
 // hier wird nur angezeigt, was per Server-Sent Events ankommt, und Eingaben per POST geschickt.
 
+import { ARTEN, COOLDOWN_MS, audio, init as nervInit, spiele, stopAll as nervStop, meldung } from './nerv.js';
+
 const MD = { s: 'Aussage raten (mit Bluffs)', n: 'Person raten', mix: 'Gemischt' };
 const MDH = {
   s: 'Ihr seht Antwort und Namen, erfindet falsche Aussagen und sucht die echte.',
   n: 'Ihr seht Aussage und Antwort und ratet, um wen es geht. Zu zweit kommen automatisch Fantasiefiguren dazu.',
   mix: 'Jede Runde entscheidet der Zufall, ob die Aussage oder die Person geraten wird.',
 };
+const NV = { voll: 'An, mit Flackern', sanft: 'An, ohne Flackern', aus: 'Aus' };
+const NVH = { voll: 'an', sanft: 'an, ohne Flackern', aus: 'aus' };
 const ROUNDS = Array.from({ length: 17 }, (_, i) => i + 4);
 const SESSION_MAX_AGE = 12 * 3600_000;
 
@@ -34,6 +38,7 @@ let err = '';
 let busy = false;
 let lastKey = '';
 let retryTimer = null;
+let nervCool = 0; // bis wann die Nerv-Knöpfe gesperrt sind
 
 // Fragenkatalog (eigene Aussagen, in der Lobby)
 const KA = { draft: '', msg: '', ok: false, busy: false, info: null, loading: false };
@@ -71,6 +76,7 @@ function connect() {
     $('#conn').hidden = true;
     render();
   };
+  es.addEventListener('nerv', (ev) => { try { nervEvent(JSON.parse(ev.data)); } catch {} });
   es.addEventListener('gone', () => dropSession('Du bist nicht mehr in diesem Raum.'));
   es.onerror = () => {
     $('#conn').hidden = false;
@@ -153,8 +159,10 @@ function lobbyView() {
       <p class="hint">${MDH[st.mode]}</p>
       <label class="f">Runden<select id="rn">${ROUNDS.map((x) => `<option${x === st.rounds ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="ck"><input type="checkbox" id="fk"${st.fakes ? ' checked' : ''}><span>Promis und Fantasiefiguren als Ziele<small>Dann kann es auch um „Toaster-Toni“ oder „Oma Gerda“ gehen. Zu zweit sorgt das für mehr Abwechslung.</small></span></label>
+      <label class="f">Schreiber nerven<select id="nv">${Object.entries(NV).map(([k, v]) => `<option value="${k}"${k === st.nerv ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <p class="hint">Während einer schreibt, können die anderen ihn mit Tröte, Fliegen, Klebezetteln, Erdbeben und mehr stören. Jeder Störeffekt kostet 1 bis 3 eigene Punkte.${st.nerv === 'voll' ? ' Mit Flackern blinkt der Bildschirm kurz (2-mal pro Sekunde). Wer darauf empfindlich reagiert: „ohne Flackern“ wählen.' : ''}</p>
       <button data-act="start"${n < 2 ? ' disabled' : ''}>${n < 2 ? 'Warte auf Mitspieler …' : 'Spiel starten'}</button></div>`
-    : `<div class="panel"><p>Warte, bis ${esc(host ? host.name : 'der Host')} das Spiel startet …</p><p class="hint">${MD[st.mode]} · ${st.rounds} Runden · Fantasiefiguren ${st.fakes ? 'an' : 'aus'}</p><p class="hint">${MDH[st.mode]}</p></div>`) +
+    : `<div class="panel"><p>Warte, bis ${esc(host ? host.name : 'der Host')} das Spiel startet …</p><p class="hint">${MD[st.mode]} · ${st.rounds} Runden · Fantasiefiguren ${st.fakes ? 'an' : 'aus'} · Schreiber nerven ${NVH[st.nerv] || 'an'}</p><p class="hint">${MDH[st.mode]}</p></div>`) +
   katalogPanel() +
   (S.note ? `<p class="err">${esc(S.note)}</p>` : '');
 }
@@ -219,7 +227,7 @@ function gameView() {
     if (r.role === 'w' && !r.answer) return card(L + ' · Nur du siehst diese Karte', stmt(r.statement, `<mark>${esc(r.target)}</mark>`), '<p class="hint">Schreib eine Antwort, die dazu passt. Punkte gibt es nur, wenn manche richtig raten, aber nicht alle. Also nicht zu offensichtlich!</p>') +
       `<div class="panel"><textarea id="tx" maxlength="90" placeholder="Deine Antwort …"></textarea><button data-act="answer">Antwort abschicken</button>${errBox()}</div>`;
     if (r.role === 'w') return card(L, quote(r.answer), '<p class="hint">Abgeschickt. Gleich raten die anderen …</p>');
-    return card(L + ' · Geheime Karte', `${esc(r.writer)} schreibt gerade …`, '<p class="hint">… eine Antwort auf eine geheime Aussage über jemanden. Gleich bist du dran.</p>');
+    return card(L + ' · Geheime Karte', `${esc(r.writer)} schreibt gerade …`, '<p class="hint">… eine Antwort auf eine geheime Aussage über jemanden. Gleich bist du dran.</p>') + nervPanel(r);
   }
 
   if (S.phase === 'bluff') {
@@ -247,6 +255,53 @@ function gameView() {
   return '';
 }
 
+// ---------- Schreiber nerven ----------
+function nervPanel(r) {
+  const m = S.settings.nerv;
+  if (m === 'aus' || r.role !== 'g') return '';
+  const btns = ARTEN.filter((a) => m === 'voll' || !a.blink)
+    .map((a) => `<button class="ghost nvb" data-act="nerv" data-k="${a.k}" data-p="${a.preis}" disabled><span class="nvi" aria-hidden="true">${a.icon}</span><span class="nvl">${a.label}</span><span class="nvc">${a.preis}</span></button>`).join('');
+  return `<div class="panel nvp"><p><b>${esc(r.writer)} nerven</b> <span class="nv-konto"></span></p><p class="hint">Löse deine Punkte ein: Jeder Knopf schickt einen Störeffekt auf den Bildschirm von ${esc(r.writer)} und kostet so viele Punkte, wie dransteht.</p><div class="nv-grid">${btns}</div></div>`;
+}
+
+const meinePunkte = () => (S && S.players.find((p) => p.id === S.me.id)?.score) || 0;
+
+// Knöpfe freigeben oder sperren (Pause, zu wenig Punkte), ohne die Seite neu zu bauen.
+function nervKnoepfe() {
+  const p = $('.nvp'); if (!p) return;
+  const cool = Date.now() < nervCool, pts = meinePunkte();
+  p.classList.toggle('cool', cool);
+  const k = p.querySelector('.nv-konto'); if (k) k.textContent = `Du hast ${pts} ${pts === 1 ? 'Punkt' : 'Punkte'}`;
+  p.querySelectorAll('.nvb').forEach((x) => { const arm = +x.dataset.p > pts; x.disabled = cool || arm; x.classList.toggle('arm', arm); });
+}
+
+function nervSperre(ms) {
+  nervCool = Math.max(nervCool, Date.now() + ms);
+  nervKnoepfe();
+  setTimeout(nervKnoepfe, nervCool - Date.now() + 20);
+}
+
+function nerv(kind) {
+  const a = ARTEN.find((x) => x.k === kind);
+  if (!sess || !a || Date.now() < nervCool || a.preis > meinePunkte()) return;
+  nervSperre(COOLDOWN_MS);
+  api(`/api/rooms/${sess.code}/action`, { type: 'nerv', kind }, sess.token).catch((e) => {
+    if (e.status === 429) { nervCool = 0; nervSperre(600); }
+    meldung(e.message);
+  });
+}
+
+const schreibtGerade = () => !!(S && S.phase === 'write' && S.r && S.r.role === 'w' && !S.r.answer);
+
+function nervEvent(ev) {
+  const a = ARTEN.find((x) => x.k === ev.kind);
+  if (!a || !S || S.phase !== 'write' || !S.r || S.r.id !== ev.round) return;
+  if (schreibtGerade()) {
+    meldung(`${ev.from} nervt dich: ${a.icon} ${a.label}!`, true);
+    spiele(ev.kind, ev.from, { blinken: S.settings.nerv === 'voll' });
+  } else meldung(`${ev.from} → ${S.r.writer}: ${a.icon} ${a.label} (−${ev.preis || a.preis})`);
+}
+
 function revealView() {
   const r = S.r;
   const rows = r.options.map((o) => {
@@ -263,7 +318,7 @@ function revealView() {
 
 function endView() {
   const e = S.end, top = e.rank[0];
-  const titles = [e.mindreader && `Gedankenleser: ${esc(e.mindreader.name)} (${e.mindreader.n}× richtig)`, e.bluffer && `Bluff-Profi: ${esc(e.bluffer.name)} (${e.bluffer.n} Leute reingelegt)`].filter(Boolean).join(' · ');
+  const titles = [e.mindreader && `Gedankenleser: ${esc(e.mindreader.name)} (${e.mindreader.n}× richtig)`, e.bluffer && `Bluff-Profi: ${esc(e.bluffer.name)} (${e.bluffer.n} Leute reingelegt)`, e.nervensaege && `Nervensäge: ${esc(e.nervensaege.name)} (${e.nervensaege.n} Punkte verbraten)`].filter(Boolean).join(' · ');
   return card('Endergebnis', top ? esc(top.name) + ' gewinnt!' : 'Vorbei!', titles ? `<p class="hint">${titles}</p>` : '') +
   `<ol class="rank">${e.rank.map((p) => `<li><span>${esc(p.name)}</span><span>${p.score} Punkte</span></li>`).join('')}</ol>` +
   (S.isHost ? '<button data-act="again">Neue Partie</button>' : '<p class="muted">Der Host kann eine neue Partie starten.</p>');
@@ -312,6 +367,8 @@ function render() {
     const t = $('#tx'); if (t) t.focus();
     const k = keepKa && $('#ka'); if (k) { k.focus(); k.setSelectionRange(k.value.length, k.value.length); }
   }
+  if (!schreibtGerade()) nervStop();
+  nervKnoepfe();
   renderStatus();
 }
 function redraw() { lastKey = ''; render(); }
@@ -334,6 +391,7 @@ document.addEventListener('click', (e) => {
     return act(a, { text: v });
   }
   if (a === 'vote') return act('vote', { index: +b.dataset.i });
+  if (a === 'nerv') return nerv(b.dataset.k);
   if (a === 'ka-add') return addKatalog();
   if (a === 'ka-gap') {
     const i = $('#ka'); if (!i) return;
@@ -363,12 +421,17 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'md') act('settings', { mode: e.target.value });
   if (e.target.id === 'rn') act('settings', { rounds: +e.target.value });
   if (e.target.id === 'fk') act('settings', { fakes: e.target.checked });
+  if (e.target.id === 'nv') act('settings', { nerv: e.target.value });
 });
 
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1).toUpperCase();
   if (!sess && /^[A-Z]{4}$/.test(h)) { pre = h; redraw(); }
 });
+
+// Töne dürfen erst nach einer Eingabe starten, deshalb Audio beim ersten Tippen freischalten.
+for (const t of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(t, audio, { passive: true });
+nervInit(schreibtGerade);
 
 // ---------- Start: alte Sitzung wieder aufnehmen ----------
 (async () => {

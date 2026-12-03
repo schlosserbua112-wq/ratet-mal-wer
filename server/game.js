@@ -9,6 +9,18 @@ import { setzeEin, hatPlatzhalter } from './platzhalter.js';
 export const LIMITS = { name: 14, antwort: 90, bluff: 70, minSpieler: 2, maxSpieler: 8, minRunden: 4, maxRunden: 20 };
 export const MODI = { s: 'Aussage raten (mit Bluffs)', n: 'Person raten', mix: 'Gemischt' };
 
+// Schreiber nerven: Während der Schreibphase schicken die Rater Störeffekte auf den Bildschirm des Schreibers.
+// Jeder Effekt kostet Punkte, die vom eigenen Punktestand abgehen.
+// voll = alles, sanft = ohne Flackern, aus = gar nicht. Der Server bremst, damit es nervt, aber nicht blockiert.
+export const NERV_MODI = { voll: 'An, mit Flackern', sanft: 'An, ohne Flackern', aus: 'Aus' };
+export const NERV = {
+  preise: { troete: 1, tick: 1, fliege: 1, zettel: 1, beben: 2, rutsch: 2, fliehen: 2, spiegel: 3, flacker: 3 },
+  blink: ['flacker'],   // nur bei "voll"
+  cooldownMs: 1500,     // pro Rater
+  abstandMs: 250,       // pro Raum: so oft kommt höchstens ein Effekt beim Schreiber an
+  blinkPauseMs: 5000,   // pro Raum: Pause zwischen zwei Flacker-Effekten
+};
+
 export class GameError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
@@ -37,16 +49,20 @@ export class Room {
    * @param {() => string[]} [o.getAussagen] liefert die aktuell verfügbaren Aussagen (mit NAME)
    * @param {number} [o.graceMs] wie lange ein getrennter Spieler noch als "da" zählt
    * @param {() => void} [o.onChange] wird nach jeder Zustandsänderung aufgerufen
+   * @param {(ev: object) => void} [o.onNerv] bekommt jeden erlaubten Nerv-Effekt (geht an alle im Raum)
    */
-  constructor({ code, getAussagen = () => AUSSAGEN_START, graceMs = 15000, onChange = () => {} }) {
+  constructor({ code, getAussagen = () => AUSSAGEN_START, graceMs = 15000, onChange = () => {}, onNerv = () => {} }) {
     this.code = code;
     this.getAussagen = getAussagen;
     this.graceMs = graceMs;
     this.onChange = onChange;
+    this.onNerv = onNerv;
+    this.nervAt = 0;
+    this.blinkAt = 0;
     this.players = new Map(); // id -> Spieler, in Beitrittsreihenfolge
     this.hostId = null;
     this.phase = 'lobby'; // lobby | write | bluff | vote | reveal | end
-    this.settings = { mode: 'mix', rounds: 8, fakes: true };
+    this.settings = { mode: 'mix', rounds: 8, fakes: true, nerv: 'voll' };
     this.round = 0;
     this.rd = null; // aktuelle Runde
     this.note = '';
@@ -69,7 +85,7 @@ export class Room {
     const p = {
       id: newId(), token: newToken(), name, color: this.players.size % 8,
       conns: 0, away: false, left: false, timer: null,
-      inGame: false, score: 0, correct: 0, fooled: 0, written: 0,
+      inGame: false, score: 0, correct: 0, fooled: 0, written: 0, spent: 0, nervAt: 0,
     };
     this.players.set(p.id, p);
     if (!this.hostId) this.hostId = p.id;
@@ -142,6 +158,7 @@ export class Room {
       case 'next': needHost(); if (this.phase !== 'reveal') throw new GameError('Gerade nicht möglich.'); this.#newRound(false); break;
       case 'again': needHost(); if (this.phase !== 'end') throw new GameError('Gerade nicht möglich.'); this.#toLobby(); break;
       case 'leave': this.leave(p); return;
+      case 'nerv': this.#nerv(p, a.kind); return; // ändert den Zustand nicht
       default: throw new GameError('Unbekannte Aktion.');
     }
     this.#advance();
@@ -153,7 +170,7 @@ export class Room {
     for (const p of [...this.players.values()]) if (p.away || p.left) { clearTimeout(p.timer); this.players.delete(p.id); }
   }
 
-  #settings({ mode, rounds, fakes }) {
+  #settings({ mode, rounds, fakes, nerv }) {
     if (this.phase !== 'lobby') throw new GameError('Einstellungen gehen nur in der Lobby.');
     if (mode !== undefined) { if (!MODI[mode]) throw new GameError('Unbekannter Modus.'); this.settings.mode = mode; }
     if (rounds !== undefined) {
@@ -162,6 +179,27 @@ export class Room {
       this.settings.rounds = r;
     }
     if (fakes !== undefined) this.settings.fakes = !!fakes;
+    if (nerv !== undefined) { if (!NERV_MODI[nerv]) throw new GameError('Unbekannte Nerv-Einstellung.'); this.settings.nerv = nerv; }
+  }
+
+  #nerv(p, kind) {
+    if (this.phase !== 'write' || !this.#isGuesser(p) || !this.present(p)) throw new GameError('Gerade nicht möglich.');
+    const mode = this.settings.nerv;
+    if (mode === 'aus') throw new GameError('Nerven ist in diesem Raum ausgeschaltet.', 403);
+    const preis = Object.hasOwn(NERV.preise, kind) ? NERV.preise[kind] : 0;
+    if (!preis) throw new GameError('Diesen Effekt gibt es nicht.');
+    const blink = NERV.blink.includes(kind);
+    if (blink && mode !== 'voll') throw new GameError('Flackern ist in diesem Raum ausgeschaltet.', 403);
+    if (p.score < preis) throw new GameError(`Dafür fehlen dir Punkte (kostet ${preis}, du hast ${p.score}).`, 402);
+    const now = Date.now();
+    if (now - p.nervAt < NERV.cooldownMs) throw new GameError('Nicht so hastig, gleich wieder.', 429);
+    if (now - this.nervAt < NERV.abstandMs) throw new GameError('Moment, der wird gerade schon genervt.', 429);
+    if (blink && now - this.blinkAt < NERV.blinkPauseMs) throw new GameError('Gerade hat es erst geflackert.', 429);
+    p.nervAt = now; this.nervAt = now;
+    if (blink) this.blinkAt = now;
+    p.score -= preis; p.spent += preis;
+    this.onNerv({ kind, from: p.name, color: p.color, round: this.rd.id, preis });
+    this.touch(); // Punktestand hat sich geändert
   }
 
   #start() {
@@ -169,7 +207,7 @@ export class Room {
     const ps = this.presentPlayers;
     if (ps.length < LIMITS.minSpieler) throw new GameError('Es braucht mindestens 2 Spieler.');
     for (const p of this.players.values()) {
-      Object.assign(p, { inGame: this.present(p), score: 0, correct: 0, fooled: 0, written: 0 });
+      Object.assign(p, { inGame: this.present(p), score: 0, correct: 0, fooled: 0, written: 0, spent: 0 });
     }
     this.aussagen = this.#loadAussagen();
     this.used = new Set();
@@ -384,9 +422,9 @@ export class Room {
 
   #endView() {
     const ps = [...this.players.values()].filter((p) => p.inGame || p.score > 0);
-    const rank = ps.slice().sort((a, b) => b.score - a.score).map((p) => ({ name: p.name, score: p.score, correct: p.correct, fooled: p.fooled }));
+    const rank = ps.slice().sort((a, b) => b.score - a.score).map((p) => ({ name: p.name, score: p.score, correct: p.correct, fooled: p.fooled, spent: p.spent }));
     const best = (k) => { const t = rank.slice().sort((a, b) => b[k] - a[k])[0]; return t && t[k] > 0 ? { name: t.name, n: t[k] } : null; };
-    return { rank, mindreader: best('correct'), bluffer: best('fooled') };
+    return { rank, mindreader: best('correct'), bluffer: best('fooled'), nervensaege: best('spent') };
   }
 }
 
