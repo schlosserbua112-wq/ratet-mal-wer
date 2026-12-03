@@ -126,7 +126,7 @@ public/css/        layout.css = Aufbau, theme.css = Farben, Schriften, Deko
 test/              Tests (node --test)
 ```
 
-**Design tauschen:** Der aktuelle Stil (Petrol-Tisch, cremefarbene Fragekarte, Koralle und Senfgelb, Bungee und Nunito) steckt komplett in `public/css/theme.css`. Für einen anderen Stil nur diese Datei ersetzen, gegebenenfalls die Schrift-Einbindung in `index.html` anpassen.
+**Design tauschen:** Der aktuelle Stil „Sprechblasen im Münzhimmel“ (Himmelsverlauf, weiße Karten mit schwarzer Kontur, Tusche-Figuren als Spieler, Münzgold, Bagel Fat One, Archivo und Kalam) steckt komplett in `public/css/theme.css`. Der alte Stil „Spieltisch“ liegt als `theme-spieltisch.css` daneben. Für einen anderen Stil nur diese Datei ersetzen, gegebenenfalls die Schrift-Einbindung in `index.html` anpassen.
 
 **API** (für Neugierige): `POST /api/rooms` mit `{name}` eröffnet einen Raum, `POST /api/rooms/:code/join` tritt bei, beides liefert ein Token. `GET /api/rooms/:code/events?token=…` ist der Live-Stream, `POST /api/rooms/:code/action` (Header `Authorization: Bearer <token>`) schickt Aktionen wie `start`, `answer`, `bluff`, `vote`, `skip`, `next`. `POST /api/rooms/:code/resume` prüft ein gespeichertes Token. `GET /api/katalog` zeigt die eigenen Aussagen, `POST /api/katalog` mit `{text, von}` fügt eine hinzu (genau einmal `___`, 10 bis 140 Zeichen, keine Doppelten). `GET /healthz` für Healthchecks.
 
