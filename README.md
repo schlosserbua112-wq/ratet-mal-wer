@@ -31,9 +31,103 @@ Am Ende gibt es eine Rangliste mit den Titeln **„Gedankenleser“** (am häufi
 - Schreiber wird reihum gewählt, wer am wenigsten geschrieben hat, ist dran.
 - 30 eingebaute Aussagen mit Platzhalter `___` für den Namen, z. B. „Das würde ___ niemals öffentlich zugeben“.
 
+## Selbst hosten
+
+Der Server ist ein einzelner Node-Prozess ohne Abhängigkeiten. Die Spiellogik läuft komplett auf dem Server, jeder Spieler bekommt nur den Teil des Zustands, den er sehen darf. Live-Updates kommen per Server-Sent Events, Eingaben gehen per POST zurück. Wer die Seite neu lädt oder kurz das WLAN verliert, ist über ein Token im Browser automatisch wieder im Raum.
+
+### Lokal starten (Node 22)
+
+```sh
+npm start            # http://localhost:3000
+npm test             # Tests mit node --test
+```
+
+Im LAN reicht das schon: Alle öffnen `http://<IP-des-Rechners>:3000`.
+
+### Mit Docker auf dem VPS
+
+```sh
+git clone https://github.com/schlosserbua112-wq/ratet-mal-wer.git
+cd ratet-mal-wer
+docker compose up -d --build
+```
+
+Der Container lauscht dann nur auf `127.0.0.1:3000`, nach außen geht es über den Reverse-Proxy (siehe unten). Ohne Proxy in `docker-compose.yml` die Zeile unter `ports` auf `"3000:3000"` ändern. Aktualisieren: `git pull && docker compose up -d --build`.
+
+Unter `/data` hängt ein Docker-Volume, dort landet später der Fragenkatalog (`/data/katalog.json`). Laufende Räume liegen nur im Speicher, ein Neustart beendet sie.
+
+### Einstellungen (Umgebungsvariablen)
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `PORT` | `3000` | Port des Servers |
+| `HOST` | `0.0.0.0` | Adresse, auf der gelauscht wird |
+| `TRUST_PROXY` | aus | `1` setzen, wenn ein Reverse-Proxy davor steht (echte IP aus `X-Forwarded-For` für das Anfrage-Limit) |
+| `MAX_ROOMS` | `200` | Höchstzahl gleichzeitig offener Räume |
+| `ROOM_IDLE_MINUTES` | `120` | Räume ohne Verbindung werden nach dieser Zeit gelöscht |
+
+### Reverse-Proxy
+
+Wichtig für Server-Sent Events: Der Proxy darf die Antwort nicht puffern und muss lange offene Verbindungen erlauben. Der Server schickt alle 20 Sekunden ein Lebenszeichen.
+
+**Caddy** (holt das HTTPS-Zertifikat automatisch):
+
+```caddyfile
+ratetmal.example.de {
+	reverse_proxy 127.0.0.1:3000 {
+		flush_interval -1
+	}
+}
+```
+
+**nginx:**
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name ratetmal.example.de;
+    # ssl_certificate ... / ssl_certificate_key ... (z. B. per certbot)
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+    }
+
+    location ~ ^/api/rooms/[A-Za-z]{4}/events$ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 1h;
+    }
+}
+```
+
+### Aufbau
+
+```
+server/index.js    HTTP-Server: statische Dateien, API, Server-Sent Events
+server/game.js     Spiellogik (Room), gefilterte Sicht pro Spieler
+server/inhalte.js  eingebaute Aussagen und Fantasiefiguren
+public/            Browser-Client (index.html, app.js)
+public/css/        layout.css = Aufbau, theme.css = Farben, Schriften, Deko
+test/              Tests (node --test)
+```
+
+**Design tauschen:** Der aktuelle Stil (Petrol-Tisch, cremefarbene Fragekarte, Koralle und Senfgelb, Bungee und Nunito) steckt komplett in `public/css/theme.css`. Für einen anderen Stil nur diese Datei ersetzen, gegebenenfalls die Schrift-Einbindung in `index.html` anpassen.
+
+**API** (für Neugierige): `POST /api/rooms` mit `{name}` eröffnet einen Raum, `POST /api/rooms/:code/join` tritt bei, beides liefert ein Token. `GET /api/rooms/:code/events?token=…` ist der Live-Stream, `POST /api/rooms/:code/action` (Header `Authorization: Bearer <token>`) schickt Aktionen wie `start`, `answer`, `bluff`, `vote`, `skip`, `next`. `POST /api/rooms/:code/resume` prüft ein gespeichertes Token. `GET /healthz` für Healthchecks.
+
 ## Stand und Pläne
 
 - [x] Erste Version als Claude-Artifact (einzelne HTML-Seite, Mehrspieler über claude.ai)
-- [ ] Eigene Server-Version: Node 22 ohne Abhängigkeiten, Server-Sent Events + POST, Spiellogik serverseitig, Reconnect per Token, Docker + docker-compose, Reverse-Proxy-Beispiele (Caddy/nginx). Dann braucht niemand mehr ein Claude-Konto.
+- [x] Eigene Server-Version: Node 22 ohne Abhängigkeiten, Server-Sent Events + POST, Spiellogik serverseitig, Reconnect per Token, Docker + docker-compose, Reverse-Proxy-Beispiele (Caddy/nginx). Damit braucht niemand mehr ein Claude-Konto.
 - [ ] Fragenkatalog: eigene Aussagen hinzufügen, gespeichert in `/data/katalog.json`
 - [ ] Design-Stil auswählen und übernehmen
