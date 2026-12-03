@@ -1,4 +1,4 @@
-// Client für "Ratet mal wer". Der Server hält die Spiellogik;
+// Client für "Petze". Der Server hält die Spiellogik;
 // hier wird nur angezeigt, was per Server-Sent Events ankommt, und Eingaben per POST geschickt.
 
 const MD = { s: 'Aussage raten (mit Bluffs)', n: 'Person raten', mix: 'Gemischt' };

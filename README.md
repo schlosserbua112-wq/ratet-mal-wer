@@ -1,4 +1,8 @@
-# Ratet mal wer
+<p align="center"><img src="public/logo.svg" alt="Petze" width="360"></p>
+
+# Petze
+
+*Wer hat's gesagt?* (früher „Ratet mal wer“)
 
 Ein albernes Browser-Partyspiel für die eigene LAN-Party. Jeder spielt an seinem eigenen Gerät, beigetreten wird per Link und Raumcode. Gespielt wird mit **2 bis 8 Spielern**, die Oberfläche ist auf Deutsch.
 

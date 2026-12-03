@@ -1,4 +1,4 @@
-// Eingebaute Aussagen für „Ratet mal wer“.
+// Eingebaute Aussagen für „Petze“.
 // Jede Aussage enthält genau einmal den Platzhalter NAME für den Namen eines Mitspielers.
 // Der Schreiber antwortet darauf mit einem kurzen Begriff oder Satz.
 // Die 30 Start-Aussagen stehen in inhalte.js, hier kommen die Erweiterungen dazu.

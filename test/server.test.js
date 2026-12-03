@@ -48,7 +48,7 @@ test('HTTP: statische Seite und Sicherheits-Header', async () => {
   const res = await fetch(base + '/');
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-security-policy'), /default-src 'self'/);
-  assert.match(await res.text(), /Ratet mal/);
+  assert.match(await res.text(), /Petze/);
   assert.equal((await fetch(base + '/../package.json')).status, 404);
   assert.equal((await fetch(base + '/healthz')).status, 200);
   await stop();
