@@ -77,7 +77,7 @@ test('HTTP: GET und POST /api/katalog', async () => {
     assert.equal(r.status, 409);
     r = await post({ text: 'kein Platzhalter drin' });
     assert.equal(r.status, 400);
-    assert.match((await r.json()).fehler, /Platzhalter/);
+    assert.match((await r.json()).error, /Platzhalter/);
     r = await fetch(`${url}/api/anderes`);
     assert.equal(r.status, 404);
   } finally {

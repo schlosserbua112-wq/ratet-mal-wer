@@ -1,32 +1,26 @@
 // Eingebaute Aussagen für „Ratet mal wer“.
 // Jede Aussage enthält genau einmal den Platzhalter ___ für den Namen eines Mitspielers.
 // Der Schreiber antwortet darauf mit einem kurzen Begriff oder Satz.
+// Die 30 Start-Aussagen stehen in inhalte.js, hier kommen die Erweiterungen dazu.
+
+import { AUSSAGEN_START } from './inhalte.js';
 
 export const PLATZHALTER = '___';
 
 export const AUSSAGEN = [
+  ...AUSSAGEN_START,
+
   // Klassiker
-  'Das würde ___ niemals öffentlich zugeben',
-  'Das ist der wahre Grund für den Lag von ___',
-  'Das kannst du besser als ___',
   'Davon träumt ___ heimlich',
   'Das hat ___ bestimmt schon mal gegoogelt',
   'Damit könnte man ___ jederzeit bestechen',
   'Das ist das peinlichste Geheimnis von ___',
-  'Das würde ___ auf eine einsame Insel mitnehmen',
-  'Davor hat ___ insgeheim Angst',
-  'Das wäre der Titel der Autobiografie von ___',
-  'Das wäre die Superkraft von ___',
   'Das wäre der Name von ___ als Wrestler',
   'Das ist die geheime Zutat im Lieblingsessen von ___',
   'So würde ___ eine Zombie-Apokalypse überleben',
-  'Das ist das Erste, was ___ mit einer Million Euro kaufen würde',
 
   // LAN & Gaming
-  'Das ist die Lieblingsausrede von ___ nach einer verlorenen Runde',
   'Das schreit ___, wenn das Spiel abstürzt',
-  'Das ist der Gamertag, den ___ mit 13 hatte',
-  'Das steht in der Suchleiste von ___ um drei Uhr nachts',
   'Das ist der wahre Grund, warum ___ immer als Erstes stirbt',
   'Das hat ___ für Ingame-Items ausgegeben und bereut es nicht',
   'Das liegt unter dem Schreibtisch von ___',
@@ -48,7 +42,6 @@ export const AUSSAGEN = [
   'Das ist der Grund, warum ___ nie das Tutorial spielt',
   'Das ist der Inhalt des geheimen Ordners auf dem Desktop von ___',
   'Das verbraucht mehr Bandbreite als alles andere bei ___',
-  'Das wäre der Endgegner im Leben von ___',
   'Das ist die Klasse, die ___ im echten Leben spielen würde',
   'Damit kann man ___ mitten im Match sofort ablenken',
   'Das ist der Grund, warum ___ beim Laden immer zuletzt fertig ist',
@@ -61,7 +54,6 @@ export const AUSSAGEN = [
 
   // Essen & Snacks
   'Das ist die verbotenste Snack-Kombination von ___',
-  'Das isst ___ heimlich um vier Uhr morgens',
   'Das ist der Energydrink-Geschmack, den ___ selbst erfunden hat',
   'Das würde ___ nie mit anderen teilen',
   'Das ist die schlimmste Pizza-Bestellung von ___',
@@ -72,15 +64,12 @@ export const AUSSAGEN = [
   'Das ist der Grund, warum die Chipstüte von ___ immer leer ist',
 
   // Alltag & Geheimnisse
-  'Das macht ___ heimlich, wenn niemand zuschaut',
   'Das ist das seltsamste Ding im Zimmer von ___',
   'Das ist das letzte Foto auf dem Handy von ___',
-  'Darüber kann ___ stundenlang reden',
   'Das ist die verrückteste Ausrede, die ___ je benutzt hat',
   'Das singt ___ unter der Dusche',
   'Das ist der schlimmste Kauf, den ___ je getätigt hat',
   'Das ist der Grund, warum ___ immer zu spät kommt',
-  'Das hat ___ schon mal aus Versehen kaputt gemacht',
   'Das ist das peinlichste Lied in der Playlist von ___',
   'Das ist die geheime Leidenschaft von ___',
   'Das würde ___ im Fundbüro abholen',
@@ -101,7 +90,6 @@ export const AUSSAGEN = [
   // Was wäre wenn
   'Das wäre der Job von ___ im Mittelalter',
   'Das wäre das Haustier von ___, wenn alles erlaubt wäre',
-  'Das wäre der erste Satz von ___ als Staatsoberhaupt',
   'Das wäre der Name der Band von ___',
   'Das wäre das Lieblingsgesetz von ___',
   'Das wäre der Name des YouTube-Kanals von ___',
@@ -132,7 +120,6 @@ export const AUSSAGEN = [
   'Das bringt ___ garantiert auf die Palme',
   'Das findet ___ viel lustiger als alle anderen',
   'Das ist die Kernkompetenz von ___',
-  'Darin ist ___ heimlich Weltmeister',
   'Das hat ___ uns allen jahrelang verschwiegen',
   'Das ist der Grund, warum ___ nie wieder eingeladen wurde',
   'Das erzählt die Mutter von ___ allen Gästen',
@@ -160,7 +147,6 @@ export const AUSSAGEN = [
   'Das ist die App, die ___ am meisten Zeit kostet',
   'Damit hat ___ schon mal einen Router neu gestartet',
   'Das ist die RGB-Farbe, die die Seele von ___ zeigt',
-  'Das hat ___ schon mal aus Versehen an alle geschickt',
   'Das ist der Grund, warum ___ nie Updates installiert',
   'Das ist der Name, den der PC von ___ bekommen hat',
 ];

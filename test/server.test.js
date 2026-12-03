@@ -110,3 +110,33 @@ test('HTTP + SSE: ganze Runde mit drei Spielern und Reconnect', async () => {
   for (const s of Object.values(S)) s.close();
   await stop();
 });
+
+test('HTTP: Fragenkatalog über createApp', async () => {
+  const { mkdtemp } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { createKatalog } = await import('../server/katalog.js');
+  const katalog = await createKatalog({ datei: join(await mkdtemp(join(tmpdir(), 'rmw-')), 'katalog.json') });
+  const server = createApp({ graceMs: 60_000, katalog });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const g = await fetch(base + '/api/katalog');
+    assert.equal(g.status, 200);
+    assert.match(g.headers.get('content-security-policy'), /default-src/);
+    let r = await post(base, '/api/katalog', { text: 'Das sammelt ___ in Gläsern', von: 'Vale' });
+    assert.equal(r.status, 201);
+    assert.ok(katalog.alle().includes('Das sammelt ___ in Gläsern'));
+    r = await post(base, '/api/katalog', { text: 'ohne Platzhalter' });
+    assert.equal(r.status, 400);
+    assert.match(r.data.error, /Platzhalter/);
+  } finally {
+    await new Promise((r) => { server.closeStreams(); server.close(r); });
+  }
+});
+
+test('HTTP: ohne Katalog meldet /api/katalog 503', async () => {
+  const { base, stop } = await start();
+  assert.equal((await fetch(base + '/api/katalog')).status, 503);
+  await stop();
+});

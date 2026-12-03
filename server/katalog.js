@@ -130,9 +130,9 @@ export async function createKatalog({ datei = process.env.KATALOG_DATEI || '/dat
   };
 }
 
-function sendeJson(res, status, daten) {
+function sendeJson(res, status, daten, headers = {}) {
   const body = JSON.stringify(daten);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, { ...headers, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(body);
 }
 
@@ -166,9 +166,11 @@ function zuSchnell(ip) {
  * HTTP-Routen für den Katalog:
  *   GET  /api/katalog  → { eingebaut: number, eigene: [{id,text,von,erstellt}], regeln: {...} }
  *   POST /api/katalog  ← { text, von }  → 201 { aussage, anzahl }
+ * Fehler kommen als { error } zurück (wie beim Rest der API).
+ * Optionen: ip (Client-IP für das Spam-Limit), headers (zusätzliche Antwort-Header).
  * Gibt true zurück, wenn die Anfrage behandelt wurde.
  */
-export async function handleKatalog(req, res, katalog) {
+export async function handleKatalog(req, res, katalog, { ip = req.socket?.remoteAddress || '', headers = {} } = {}) {
   const pfad = new URL(req.url, 'http://x').pathname;
   if (pfad !== '/api/katalog') return false;
 
@@ -178,24 +180,23 @@ export async function handleKatalog(req, res, katalog) {
         eingebaut: katalog.eingebaut().length,
         eigene: katalog.eigene(),
         regeln: { platzhalter: PLATZHALTER, min: MIN_LAENGE, max: MAX_LAENGE },
-      });
+      }, headers);
       return true;
     }
     if (req.method === 'POST') {
-      const ip = req.socket?.remoteAddress || '';
       if (zuSchnell(ip)) throw new KatalogFehler('Langsam! Bitte kurz warten.', 429);
       const { text, von } = await leseBody(req);
       const aussage = await katalog.hinzufuegen(text, von);
-      sendeJson(res, 201, { aussage, anzahl: katalog.alle().length });
+      sendeJson(res, 201, { aussage, anzahl: katalog.alle().length }, headers);
       return true;
     }
-    res.writeHead(405, { Allow: 'GET, POST' });
+    res.writeHead(405, { ...headers, Allow: 'GET, POST' });
     res.end();
     return true;
   } catch (err) {
     const status = err instanceof KatalogFehler ? err.status : 500;
     if (status === 500 && !(err instanceof KatalogFehler)) console.error('[katalog]', err);
-    sendeJson(res, status, { fehler: err instanceof KatalogFehler ? err.message : 'Interner Fehler.' });
+    sendeJson(res, status, { error: err instanceof KatalogFehler ? err.message : 'Interner Fehler.' }, headers);
     return true;
   }
 }
