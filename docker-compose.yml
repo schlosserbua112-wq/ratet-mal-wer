@@ -1,0 +1,20 @@
+services:
+  ratet-mal-wer:
+    build: .
+    image: ratet-mal-wer
+    container_name: ratet-mal-wer
+    restart: unless-stopped
+    environment:
+      - PORT=3000
+      # Hinter einem Reverse-Proxy: echte Client-IP aus X-Forwarded-For nehmen
+      - TRUST_PROXY=1
+    ports:
+      # Nur lokal erreichbar; der Reverse-Proxy (Caddy/nginx) leitet weiter.
+      # Ohne Proxy im LAN: "3000:3000" eintragen.
+      - "127.0.0.1:3000:3000"
+    volumes:
+      # Platz für den Fragenkatalog (/data/katalog.json)
+      - daten:/data
+
+volumes:
+  daten:
