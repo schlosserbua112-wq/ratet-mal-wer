@@ -69,6 +69,17 @@ Unter `/data` hängt ein Docker-Volume, dort liegt der Fragenkatalog (`/data/kat
 
 **Fragenkatalog sichern:** Am einfachsten über „Als Excel herunterladen“ auf `/katalog`. Die Rohdatei holt `docker compose cp ratet-mal-wer:/data/katalog.json .` heraus. Ohne Docker legt `KATALOG_DATEI` den Pfad fest (der Ordner muss beschreibbar sein).
 
+### Mit Coolify
+
+1. Beim Domain-Anbieter einen A-Eintrag für die gewünschte (Sub-)Domain auf die IP des Servers setzen, z. B. `ratetmal.example.de`.
+2. In Coolify: Projekt öffnen, **+ New** → **Public Repository**, URL `https://github.com/schlosserbua112-wq/ratet-mal-wer`, Branch `main`, Build Pack **Dockerfile**.
+3. Unter **General**: bei **Domains** `https://ratetmal.example.de` eintragen, **Ports Exposes** `3000`, **Ports Mappings** leer lassen (Coolifys Proxy leitet weiter).
+4. Unter **Environment Variables**: `TRUST_PROXY=1` und `KATALOG_PASSWORT=…` (bei beiden „Build Variable“ bzw. „Available at Buildtime“ abwählen).
+5. Unter **Persistent Storage**: **+ Add** → Volume, Zielpfad `/data`. Sonst ist der Fragenkatalog nach jedem Deploy wieder auf Anfang.
+6. **Deploy**. Aktualisieren über **Redeploy**, oder automatisch bei jedem Push, wenn das Repo über eine GitHub App in Coolify verbunden ist.
+
+Server-Sent Events laufen durch Coolifys Traefik ohne weitere Einstellung. Bleibt das Spiel trotzdem hängen (Lobby aktualisiert sich nicht), unter **Advanced** die Gzip-Kompression abschalten.
+
 ### Einstellungen (Umgebungsvariablen)
 
 | Variable | Standard | Bedeutung |
