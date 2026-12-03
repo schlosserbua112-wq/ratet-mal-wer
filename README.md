@@ -29,7 +29,7 @@ Am Ende gibt es eine Rangliste mit den Titeln **„Gedankenleser“** (am häufi
 - Zu zweit gibt es immer genug Köder-Aussagen, damit es nicht trivial wird.
 - Rundenzahl einstellbar: 4 bis 20, Standard 8.
 - Schreiber wird reihum gewählt, wer am wenigsten geschrieben hat, ist dran.
-- 156 eingebaute Aussagen mit dem Platzhalter `NAME` für den Spielernamen, z. B. „Das würde NAME niemals öffentlich zugeben“.
+- 245 eingebaute Aussagen mit dem Platzhalter `NAME` für den Spielernamen, z. B. „Das würde NAME niemals öffentlich zugeben“.
 
 ### Fragenkatalog
 
@@ -65,7 +65,7 @@ docker compose up -d --build
 
 Der Container lauscht dann nur auf `127.0.0.1:3000`, nach außen geht es über den Reverse-Proxy (siehe unten). Ohne Proxy in `docker-compose.yml` die Zeile unter `ports` auf `"3000:3000"` ändern. Aktualisieren: `git pull && docker compose up -d --build`.
 
-Unter `/data` hängt ein Docker-Volume, dort liegt der Fragenkatalog (`/data/katalog.json`). Beim ersten Start wird er mit den eingebauten Aussagen gefüllt. Er übersteht Neustarts und Updates. Laufende Räume liegen nur im Speicher, ein Neustart beendet sie.
+Unter `/data` hängt ein Docker-Volume, dort liegt der Fragenkatalog (`/data/katalog.json`). Beim ersten Start wird er mit den eingebauten Aussagen gefüllt. Neue eingebaute Aussagen aus späteren Updates kommen nicht automatisch in einen bestehenden Katalog, damit eigene Änderungen nicht überschrieben werden. Sie lassen sich per Excel mit „ergänzt nur“ nachladen. Er übersteht Neustarts und Updates. Laufende Räume liegen nur im Speicher, ein Neustart beendet sie.
 
 **Fragenkatalog sichern:** Am einfachsten über „Als Excel herunterladen“ auf `/katalog`. Die Rohdatei holt `docker compose cp ratet-mal-wer:/data/katalog.json .` heraus. Ohne Docker legt `KATALOG_DATEI` den Pfad fest (der Ordner muss beschreibbar sein).
 
@@ -142,7 +142,7 @@ server {
 server/index.js    HTTP-Server: statische Dateien, API, Server-Sent Events
 server/game.js     Spiellogik (Room), gefilterte Sicht pro Spieler
 server/inhalte.js  30 Start-Aussagen und Fantasiefiguren
-server/aussagen.js alle eingebauten Aussagen (Start-Aussagen + Erweiterung, 156 Stück)
+server/aussagen.js alle eingebauten Aussagen (Start-Aussagen + Erweiterung, 245 Stück)
 server/katalog.js  Fragenkatalog: prüfen, bearbeiten, speichern in /data/katalog.json, Excel
 server/xlsx.js     .xlsx lesen und schreiben ohne Abhängigkeiten
 server/platzhalter.js  Platzhalter NAME (und alte Form ___)
@@ -159,5 +159,5 @@ test/              Tests (node --test)
 
 - [x] Erste Version als Claude-Artifact (einzelne HTML-Seite, Mehrspieler über claude.ai)
 - [x] Eigene Server-Version: Node 22 ohne Abhängigkeiten, Server-Sent Events + POST, Spiellogik serverseitig, Reconnect per Token, Docker + docker-compose, Reverse-Proxy-Beispiele (Caddy/nginx). Damit braucht niemand mehr ein Claude-Konto.
-- [x] Fragenkatalog: 156 eingebaute Aussagen, alle bearbeitbar unter `/katalog`, Excel-Export und -Import, gespeichert in `/data/katalog.json`
+- [x] Fragenkatalog: 245 eingebaute Aussagen, alle bearbeitbar unter `/katalog`, Excel-Export und -Import, gespeichert in `/data/katalog.json`
 - [ ] Design-Stil auswählen und übernehmen
