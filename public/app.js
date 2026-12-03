@@ -33,6 +33,9 @@ let busy = false;
 let lastKey = '';
 let retryTimer = null;
 
+// Fragenkatalog (eigene Aussagen, in der Lobby)
+const KA = { draft: '', msg: '', ok: false, busy: false, info: null, loading: false };
+
 // ---------- Server ----------
 async function api(path, body, token) {
   const headers = { 'Content-Type': 'application/json' };
@@ -149,7 +152,61 @@ function lobbyView() {
       <label class="ck"><input type="checkbox" id="fk"${st.fakes ? ' checked' : ''}><span>Promis und Fantasiefiguren als Ziele<small>Dann kann es auch um „Toaster-Toni“ oder „Oma Gerda“ gehen. Zu zweit sorgt das für mehr Abwechslung.</small></span></label>
       <button data-act="start"${n < 2 ? ' disabled' : ''}>${n < 2 ? 'Warte auf Mitspieler …' : 'Spiel starten'}</button></div>`
     : `<div class="panel"><p>Warte, bis ${esc(host ? host.name : 'der Host')} das Spiel startet …</p><p class="hint">${MD[st.mode]} · ${st.rounds} Runden · Fantasiefiguren ${st.fakes ? 'an' : 'aus'}</p><p class="hint">${MDH[st.mode]}</p></div>`) +
+  katalogPanel() +
   (S.note ? `<p class="err">${esc(S.note)}</p>` : '');
+}
+
+// ---------- Fragenkatalog ----------
+function katalogCount() {
+  if (!KA.info) return KA.loading ? 'Lade Katalog …' : '';
+  const e = KA.info.eigene.length;
+  return `Im Katalog: ${KA.info.eingebaut + e} Aussagen, davon ${e} von euch.`;
+}
+function katalogPreview() {
+  const t = KA.draft.trim();
+  if (!/_{2,}/.test(t)) return 'Schreib ___ an die Stelle, wo später der Name steht.';
+  return 'Vorschau: ' + stmt(t, `<mark>${esc((S && S.me && S.me.name) || 'Jonas')}</mark>`);
+}
+function katalogPanel() {
+  if (!KA.info && !KA.loading) loadKatalog();
+  return `<div class="panel ka"><label class="f">Eigene Aussage hinzufügen
+    <div class="row"><input id="ka" maxlength="140" placeholder="z. B. Das hortet ___ unter dem Bett" value="${esc(KA.draft)}" autocomplete="off"><button class="ghost" data-act="ka-gap" title="Platzhalter einfügen" aria-label="Platzhalter ___ einfügen">___</button></div></label>
+    <p class="hint" id="kap">${katalogPreview()}</p>
+    <button class="ghost" data-act="ka-add"${KA.busy ? ' disabled' : ''}>Zum Katalog hinzufügen</button>
+    <p id="kam" class="${KA.ok ? 'hint ok' : 'err'}"${KA.msg ? '' : ' hidden'}>${esc(KA.msg)}</p>
+    <p class="hint" id="kan">${esc(katalogCount())}</p></div>`;
+}
+// Nur die Katalog-Zeilen aktualisieren, damit das Eingabefeld nicht neu gebaut wird.
+function updateKatalog() {
+  const m = $('#kam'), n = $('#kan'), pv = $('#kap'), b = $('[data-act=ka-add]');
+  if (m) { m.textContent = KA.msg; m.hidden = !KA.msg; m.className = KA.ok ? 'hint ok' : 'err'; }
+  if (n) n.textContent = katalogCount();
+  if (pv) pv.innerHTML = katalogPreview();
+  if (b) b.disabled = KA.busy;
+}
+async function loadKatalog() {
+  KA.loading = true;
+  try {
+    const res = await fetch('/api/katalog');
+    if (res.ok) KA.info = await res.json();
+  } catch {}
+  KA.loading = false;
+  updateKatalog();
+}
+async function addKatalog() {
+  const text = KA.draft.trim();
+  if (!text || KA.busy) return;
+  KA.busy = true; KA.msg = ''; updateKatalog();
+  try {
+    const r = await api('/api/katalog', { text, von: (S && S.me && S.me.name) || LS.n || '' });
+    KA.draft = ''; KA.ok = true; KA.msg = 'Gespeichert! Die Aussage kann ab dem nächsten Spielstart drankommen.';
+    if (KA.info) KA.info.eigene.push(r.aussage);
+    const i = $('#ka'); if (i) { i.value = ''; i.focus(); }
+  } catch (e) {
+    KA.ok = false; KA.msg = e.message;
+  }
+  KA.busy = false;
+  updateKatalog();
 }
 
 function gameView() {
@@ -248,8 +305,10 @@ function render() {
   const key = screenKey();
   if (key !== lastKey) {
     lastKey = key;
+    const keepKa = document.activeElement && document.activeElement.id === 'ka';
     $('#main').innerHTML = view();
     const t = $('#tx'); if (t) t.focus();
+    const k = keepKa && $('#ka'); if (k) { k.focus(); k.setSelectionRange(k.value.length, k.value.length); }
   }
   renderStatus();
 }
@@ -273,6 +332,15 @@ document.addEventListener('click', (e) => {
     return act(a, { text: v });
   }
   if (a === 'vote') return act('vote', { index: +b.dataset.i });
+  if (a === 'ka-add') return addKatalog();
+  if (a === 'ka-gap') {
+    const i = $('#ka'); if (!i) return;
+    const p = i.selectionStart ?? i.value.length, q = i.selectionEnd ?? p;
+    const pad = (p > 0 && i.value[p - 1] !== ' ' ? ' ' : '') + '___' + (i.value[q] === ' ' ? '' : ' ');
+    i.setRangeText(pad, p, q, 'end'); i.focus();
+    KA.draft = i.value; updateKatalog();
+    return;
+  }
   if (['start', 'skip', 'next', 'again', 'pass'].includes(a)) return act(a);
 });
 
@@ -280,7 +348,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.shiftKey) return;
   const id = e.target.id;
   if (id === 'nm' || id === 'cd') { e.preventDefault(); go(id === 'nm' && !$('#cd').value.trim()); }
+  else if (id === 'ka') { e.preventDefault(); addKatalog(); }
   else if (id === 'tx') { e.preventDefault(); const b = document.querySelector('[data-act=answer],[data-act=bluff]'); if (b) b.click(); }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'ka') { KA.draft = e.target.value; if (KA.msg && !KA.busy) KA.msg = ''; updateKatalog(); }
 });
 
 document.addEventListener('change', (e) => {

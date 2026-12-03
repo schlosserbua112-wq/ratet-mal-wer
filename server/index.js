@@ -6,7 +6,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, extname, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Room, GameError, newRoomCode } from './game.js';
-import { AUSSAGEN_START } from './inhalte.js';
+import { AUSSAGEN } from './aussagen.js';
+import { createKatalog, handleKatalog } from './katalog.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = join(ROOT, 'public');
@@ -16,11 +17,9 @@ const ROOM_IDLE_MS = (Number(process.env.ROOM_IDLE_MINUTES) || 120) * 60_000;
 const TRUST_PROXY = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true';
 
 // ---------- Aussagen / Fragenkatalog ----------
-// Hier hängt später der Fragenkatalog (/data/katalog.json) ein:
-//   const katalog = createKatalog();           // aus ./katalog.js
-//   const getAussagen = () => katalog.alle();
-// und im Router (siehe handle()): if (katalog && await handleKatalog(req, res, katalog)) return;
-const getAussagen = () => AUSSAGEN_START;
+// Eingebaute Aussagen stehen in aussagen.js. Eigene Aussagen der Spieler verwaltet
+// der Katalog (katalog.js) und speichert sie in /data/katalog.json (KATALOG_DATEI).
+// Ohne Katalog (z. B. in Tests) gelten nur die eingebauten Aussagen.
 
 // ---------- Statische Dateien (beim Start in den Speicher geladen) ----------
 const TYPES = {
@@ -82,7 +81,8 @@ function rateLimit(req, max = 30, windowMs = 60_000) {
 }
 
 // ---------- Räume und Live-Verbindungen ----------
-export function createApp({ graceMs = 15000 } = {}) {
+export function createApp({ graceMs = 15000, katalog = null } = {}) {
+  const getAussagen = katalog ? () => katalog.alle() : () => AUSSAGEN;
   const files = loadStatic(PUBLIC);
   const rooms = new Map(); // code -> { room, streams: Set<{res, playerId}> , pending }
 
@@ -156,8 +156,14 @@ export function createApp({ graceMs = 15000 } = {}) {
     const url = new URL(req.url, 'http://x');
     const path = url.pathname;
 
-    // Katalog-Routen (GET/POST /api/katalog) kommen hier rein:
-    // if (katalog && await handleKatalog(req, res, katalog)) return;
+    // Fragenkatalog: GET/POST /api/katalog
+    if (path === '/api/katalog') {
+      if (!katalog) return sendJson(res, 503, { error: 'Der Fragenkatalog ist nicht aktiv.' });
+      if (req.method === 'POST') {
+        if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return sendJson(res, 415, { error: 'Erwarte JSON.' });
+      }
+      return void (await handleKatalog(req, res, katalog, { ip: clientIp(req), headers: SECURITY_HEADERS }));
+    }
 
     if (path === '/healthz') return sendJson(res, 200, { ok: true, rooms: rooms.size });
 
@@ -227,7 +233,9 @@ export function createApp({ graceMs = 15000 } = {}) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || '0.0.0.0';
-  const server = createApp();
+  const katalog = await createKatalog();
+  console.log(`Fragenkatalog: ${katalog.eingebaut().length} eingebaute + ${katalog.eigene().length} eigene Aussagen (${katalog.datei})`);
+  const server = createApp({ katalog });
   server.listen(port, host, () => console.log(`Ratet mal wer läuft auf http://${host}:${port}`));
   const stop = () => { console.log('Fahre herunter …'); server.closeStreams(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', stop);
