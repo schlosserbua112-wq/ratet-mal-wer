@@ -1,4 +1,4 @@
-// HTTP-Server für "Ratet mal wer": statische Dateien, JSON-API per POST
+// HTTP-Server für "Petze": statische Dateien, JSON-API per POST
 // und Server-Sent Events für Live-Updates. Keine Abhängigkeiten, Node 22.
 
 import http from 'node:http';
@@ -233,7 +233,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const katalog = await createKatalog();
   console.log(`Fragenkatalog: ${katalog.alle().length} Aussagen (${katalog.datei})${process.env.KATALOG_PASSWORT ? ', Bearbeiten mit Passwort' : ''}`);
   const server = createApp({ katalog });
-  server.listen(port, host, () => console.log(`Ratet mal wer läuft auf http://${host}:${port}`));
+  server.listen(port, host, () => console.log(`Petze läuft auf http://${host}:${port}`));
   const stop = () => { console.log('Fahre herunter …'); server.closeStreams(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);

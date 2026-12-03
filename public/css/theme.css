@@ -25,13 +25,14 @@ button:disabled{opacity:.55;transform:none}
 .ghost:active{box-shadow:0 1px 0 var(--ink)}
 .small{box-shadow:0 2px 0 var(--ink)}
 
-/* Logo mit Glupschaugen über "wer" */
-.top{padding-top:26px}
-.logo{font:400 clamp(28px,5vw,40px)/1 var(--font-display);color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;text-shadow:0 4px 0 var(--ink)}
-.logo span{position:relative;color:var(--gold)}
-.logo span::before{content:"";position:absolute;left:50%;top:-.42em;width:1.1em;height:.5em;transform:translateX(-50%);
-  background:radial-gradient(circle at 30% 60%,var(--ink) 0 .09em,transparent .1em),radial-gradient(circle at 80% 60%,var(--ink) 0 .09em,transparent .1em),
-  radial-gradient(circle at 25% 50%,#fff 0 .19em,var(--ink) .19em .23em,transparent .24em),radial-gradient(circle at 75% 50%,#fff 0 .19em,var(--ink) .19em .23em,transparent .24em)}
+/* Logo "Petze": Sprechblase, die heimlich zur Seite schielt */
+.top{padding-top:30px}
+.logo{font:400 clamp(30px,5.4vw,44px)/1 var(--font-display);color:var(--ink)}
+.logo span{position:relative;display:inline-block;background:var(--paper);border:3px solid var(--ink);border-radius:.55em .55em .55em .14em;padding:.1em .38em .02em;box-shadow:0 5px 0 var(--ink);transform:rotate(-2deg)}
+.logo span::before{content:"";position:absolute;right:.35em;top:-.36em;width:1.05em;height:.52em;
+  background:radial-gradient(circle at 16% 62%,var(--ink) 0 .1em,transparent .11em),radial-gradient(circle at 66% 62%,var(--ink) 0 .1em,transparent .11em),
+  radial-gradient(circle at 25% 50%,#fff 0 .2em,var(--ink) .2em .25em,transparent .26em),radial-gradient(circle at 75% 50%,#fff 0 .2em,var(--ink) .2em .25em,transparent .26em)}
+.logo span::after{content:"!";position:absolute;left:-.55em;bottom:-.55em;width:1.15em;height:1.15em;border-radius:50%;background:var(--gold);border:3px solid var(--ink);box-sizing:border-box;font-size:.42em;line-height:1.05;text-align:center}
 .roundinfo{font:900 14px/1.2 var(--font-body);color:#fff;background:var(--blue);border:2px solid var(--ink);border-radius:14px;padding:4px 6px 4px 14px;box-shadow:0 3px 0 var(--ink)}
 .roundinfo:empty{display:none}
 

@@ -1,4 +1,4 @@
-// Spiellogik von "Ratet mal wer". Läuft komplett auf dem Server.
+// Spiellogik von "Petze". Läuft komplett auf dem Server.
 // Ein Room hält den vollständigen Zustand; Spieler bekommen über view(id)
 // nur das zu sehen, was sie in der aktuellen Phase sehen dürfen.
 
