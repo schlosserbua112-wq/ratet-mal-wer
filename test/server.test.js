@@ -84,7 +84,7 @@ test('HTTP + SSE: ganze Runde mit drei Spielern und Reconnect', async () => {
   const wid = v.players.find((p) => p.writer).id;
   const gids = Object.keys(S).filter((id) => id !== wid);
   const wv = await S[wid].until((x) => x.phase === 'write');
-  assert.ok(wv.r.statement.includes('___'));
+  assert.ok(wv.r.statement.includes('NAME'));
   const gv = await S[gids[0]].until((x) => x.phase === 'write');
   assert.equal(gv.r.statement, undefined);
 
@@ -124,12 +124,14 @@ test('HTTP: Fragenkatalog über createApp', async () => {
     const g = await fetch(base + '/api/katalog');
     assert.equal(g.status, 200);
     assert.match(g.headers.get('content-security-policy'), /default-src/);
-    let r = await post(base, '/api/katalog', { text: 'Das sammelt ___ in Gläsern', von: 'Vale' });
+    let r = await post(base, '/api/katalog', { text: 'Das sammelt NAME in Gläsern', von: 'Vale' });
     assert.equal(r.status, 201);
-    assert.ok(katalog.alle().includes('Das sammelt ___ in Gläsern'));
+    assert.ok(katalog.alle().includes('Das sammelt NAME in Gläsern'));
+    assert.equal((await fetch(base + '/api/katalog/export.xlsx')).status, 200);
+    assert.equal((await fetch(base + '/katalog')).status, 200);
     r = await post(base, '/api/katalog', { text: 'ohne Platzhalter' });
     assert.equal(r.status, 400);
-    assert.match(r.data.error, /Platzhalter/);
+    assert.match(r.data.error, /NAME/);
   } finally {
     await new Promise((r) => { server.closeStreams(); server.close(r); });
   }

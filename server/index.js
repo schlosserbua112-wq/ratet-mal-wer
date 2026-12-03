@@ -156,12 +156,9 @@ export function createApp({ graceMs = 15000, katalog = null } = {}) {
     const url = new URL(req.url, 'http://x');
     const path = url.pathname;
 
-    // Fragenkatalog: GET/POST /api/katalog
-    if (path === '/api/katalog') {
+    // Fragenkatalog: /api/katalog …
+    if (path === '/api/katalog' || path.startsWith('/api/katalog/')) {
       if (!katalog) return sendJson(res, 503, { error: 'Der Fragenkatalog ist nicht aktiv.' });
-      if (req.method === 'POST') {
-        if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return sendJson(res, 415, { error: 'Erwarte JSON.' });
-      }
       return void (await handleKatalog(req, res, katalog, { ip: clientIp(req), headers: SECURITY_HEADERS }));
     }
 
@@ -208,7 +205,7 @@ export function createApp({ graceMs = 15000, katalog = null } = {}) {
     }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'Methode nicht erlaubt.' });
-    const f = files.get(path === '/' ? '/index.html' : path);
+    const f = files.get(path === '/' ? '/index.html' : path === '/katalog' ? '/katalog.html' : path);
     if (!f) return sendJson(res, 404, { error: 'Nicht gefunden.' });
     res.writeHead(200, {
       ...SECURITY_HEADERS, 'Content-Type': f.type, 'Content-Length': f.body.length,
@@ -234,7 +231,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || '0.0.0.0';
   const katalog = await createKatalog();
-  console.log(`Fragenkatalog: ${katalog.eingebaut().length} eingebaute + ${katalog.eigene().length} eigene Aussagen (${katalog.datei})`);
+  console.log(`Fragenkatalog: ${katalog.alle().length} Aussagen (${katalog.datei})${process.env.KATALOG_PASSWORT ? ', Bearbeiten mit Passwort' : ''}`);
   const server = createApp({ katalog });
   server.listen(port, host, () => console.log(`Ratet mal wer läuft auf http://${host}:${port}`));
   const stop = () => { console.log('Fahre herunter …'); server.closeStreams(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };

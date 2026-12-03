@@ -29,7 +29,18 @@ Am Ende gibt es eine Rangliste mit den Titeln **„Gedankenleser“** (am häufi
 - Zu zweit gibt es immer genug Köder-Aussagen, damit es nicht trivial wird.
 - Rundenzahl einstellbar: 4 bis 20, Standard 8.
 - Schreiber wird reihum gewählt, wer am wenigsten geschrieben hat, ist dran.
-- 30 eingebaute Aussagen mit Platzhalter `___` für den Namen, z. B. „Das würde ___ niemals öffentlich zugeben“.
+- 156 eingebaute Aussagen mit dem Platzhalter `NAME` für den Spielernamen, z. B. „Das würde NAME niemals öffentlich zugeben“.
+
+### Fragenkatalog
+
+Unter `/katalog` (Link auf der Startseite und in der Lobby) stehen alle Aussagen. Dort kann man jede Aussage direkt ändern oder löschen und neue hinzufügen; auch in der Lobby gibt es ein Eingabefeld dafür. `NAME` (in Großbuchstaben) markiert die Stelle für den Spielernamen, alte Schreibweisen wie `___` oder `{NAME}` werden automatisch umgewandelt.
+
+**Mit Excel bearbeiten:** „Als Excel herunterladen“ liefert eine .xlsx mit den Spalten Aussage, Von und ID. In Excel, LibreOffice oder Google Tabellen bearbeiten, Zeilen löschen oder neue unten anfügen (ID leer lassen) und über „Excel hochladen“ zurückspielen. Beim Hochladen gibt es zwei Möglichkeiten:
+
+- **ersetzt alles:** Die Tabelle ist danach der komplette Katalog. Der alte Stand wird vorher als `katalog.json.vor-import-<zeit>` gesichert.
+- **ergänzt nur:** Nur Aussagen, die es noch nicht gibt, kommen dazu.
+
+Zeilen ohne `NAME`, mit mehr als einem `NAME`, unter 10 oder über 140 Zeichen sowie Doppelte werden übersprungen und mit Zeilennummer angezeigt. Ist das Passwort `KATALOG_PASSWORT` gesetzt, brauchen Bearbeiten, Löschen und Hochladen dieses Passwort; neue Aussagen hinzufügen geht weiterhin ohne.
 
 ## Selbst hosten
 
@@ -54,9 +65,9 @@ docker compose up -d --build
 
 Der Container lauscht dann nur auf `127.0.0.1:3000`, nach außen geht es über den Reverse-Proxy (siehe unten). Ohne Proxy in `docker-compose.yml` die Zeile unter `ports` auf `"3000:3000"` ändern. Aktualisieren: `git pull && docker compose up -d --build`.
 
-Unter `/data` hängt ein Docker-Volume, dort liegt der Fragenkatalog mit den eigenen Aussagen (`/data/katalog.json`). Er übersteht Neustarts und Updates. Laufende Räume liegen nur im Speicher, ein Neustart beendet sie.
+Unter `/data` hängt ein Docker-Volume, dort liegt der Fragenkatalog (`/data/katalog.json`). Beim ersten Start wird er mit den eingebauten Aussagen gefüllt. Er übersteht Neustarts und Updates. Laufende Räume liegen nur im Speicher, ein Neustart beendet sie.
 
-**Fragenkatalog sichern oder bearbeiten:** `docker compose cp ratet-mal-wer:/data/katalog.json .` holt die Datei heraus. Zum Aufräumen die Datei bearbeiten, zurückkopieren (`docker compose cp katalog.json ratet-mal-wer:/data/katalog.json`) und den Container neu starten. Ohne Docker legt `KATALOG_DATEI` den Pfad fest (der Ordner muss beschreibbar sein).
+**Fragenkatalog sichern:** Am einfachsten über „Als Excel herunterladen“ auf `/katalog`. Die Rohdatei holt `docker compose cp ratet-mal-wer:/data/katalog.json .` heraus. Ohne Docker legt `KATALOG_DATEI` den Pfad fest (der Ordner muss beschreibbar sein).
 
 ### Einstellungen (Umgebungsvariablen)
 
@@ -67,7 +78,8 @@ Unter `/data` hängt ein Docker-Volume, dort liegt der Fragenkatalog mit den eig
 | `TRUST_PROXY` | aus | `1` setzen, wenn ein Reverse-Proxy davor steht (echte IP aus `X-Forwarded-For` für das Anfrage-Limit) |
 | `MAX_ROOMS` | `200` | Höchstzahl gleichzeitig offener Räume |
 | `ROOM_IDLE_MINUTES` | `120` | Räume ohne Verbindung werden nach dieser Zeit gelöscht |
-| `KATALOG_DATEI` | `/data/katalog.json` | Datei für die eigenen Aussagen der Spieler |
+| `KATALOG_DATEI` | `/data/katalog.json` | Datei für den Fragenkatalog |
+| `KATALOG_PASSWORT` | leer | Wenn gesetzt, brauchen Bearbeiten, Löschen und Excel-Upload dieses Passwort. Auf einem öffentlich erreichbaren Server empfohlen. |
 
 ### Reverse-Proxy
 
@@ -120,7 +132,9 @@ server/index.js    HTTP-Server: statische Dateien, API, Server-Sent Events
 server/game.js     Spiellogik (Room), gefilterte Sicht pro Spieler
 server/inhalte.js  30 Start-Aussagen und Fantasiefiguren
 server/aussagen.js alle eingebauten Aussagen (Start-Aussagen + Erweiterung, 156 Stück)
-server/katalog.js  Fragenkatalog: eigene Aussagen prüfen und in /data/katalog.json speichern
+server/katalog.js  Fragenkatalog: prüfen, bearbeiten, speichern in /data/katalog.json, Excel
+server/xlsx.js     .xlsx lesen und schreiben ohne Abhängigkeiten
+server/platzhalter.js  Platzhalter NAME (und alte Form ___)
 public/            Browser-Client (index.html, app.js)
 public/css/        layout.css = Aufbau, theme.css = Farben, Schriften, Deko
 test/              Tests (node --test)
@@ -128,11 +142,11 @@ test/              Tests (node --test)
 
 **Design tauschen:** Der aktuelle Stil (Petrol-Tisch, cremefarbene Fragekarte, Koralle und Senfgelb, Bungee und Nunito) steckt komplett in `public/css/theme.css`. Für einen anderen Stil nur diese Datei ersetzen, gegebenenfalls die Schrift-Einbindung in `index.html` anpassen.
 
-**API** (für Neugierige): `POST /api/rooms` mit `{name}` eröffnet einen Raum, `POST /api/rooms/:code/join` tritt bei, beides liefert ein Token. `GET /api/rooms/:code/events?token=…` ist der Live-Stream, `POST /api/rooms/:code/action` (Header `Authorization: Bearer <token>`) schickt Aktionen wie `start`, `answer`, `bluff`, `vote`, `skip`, `next`. `POST /api/rooms/:code/resume` prüft ein gespeichertes Token. `GET /api/katalog` zeigt die eigenen Aussagen, `POST /api/katalog` mit `{text, von}` fügt eine hinzu (genau einmal `___`, 10 bis 140 Zeichen, keine Doppelten). `GET /healthz` für Healthchecks.
+**API** (für Neugierige): `POST /api/rooms` mit `{name}` eröffnet einen Raum, `POST /api/rooms/:code/join` tritt bei, beides liefert ein Token. `GET /api/rooms/:code/events?token=…` ist der Live-Stream, `POST /api/rooms/:code/action` (Header `Authorization: Bearer <token>`) schickt Aktionen wie `start`, `answer`, `bluff`, `vote`, `skip`, `next`. `POST /api/rooms/:code/resume` prüft ein gespeichertes Token. Katalog: `GET /api/katalog` listet alle Aussagen, `POST /api/katalog` mit `{text, von}` fügt eine hinzu, `PUT /api/katalog/:id` mit `{text}` ändert, `DELETE /api/katalog/:id` löscht, `GET /api/katalog/export.xlsx` lädt die Excel-Datei, `POST /api/katalog/import?modus=ersetzen|ergaenzen` mit der .xlsx als Body spielt sie ein (Passwort im Header `X-Katalog-Passwort`). `GET /healthz` für Healthchecks.
 
 ## Stand und Pläne
 
 - [x] Erste Version als Claude-Artifact (einzelne HTML-Seite, Mehrspieler über claude.ai)
 - [x] Eigene Server-Version: Node 22 ohne Abhängigkeiten, Server-Sent Events + POST, Spiellogik serverseitig, Reconnect per Token, Docker + docker-compose, Reverse-Proxy-Beispiele (Caddy/nginx). Damit braucht niemand mehr ein Claude-Konto.
-- [x] Fragenkatalog: 156 eingebaute Aussagen, eigene Aussagen in der Lobby hinzufügen, gespeichert in `/data/katalog.json`
+- [x] Fragenkatalog: 156 eingebaute Aussagen, alle bearbeitbar unter `/katalog`, Excel-Export und -Import, gespeichert in `/data/katalog.json`
 - [ ] Design-Stil auswählen und übernehmen
