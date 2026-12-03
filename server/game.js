@@ -4,10 +4,10 @@
 
 import { randomBytes, randomInt } from 'node:crypto';
 import { AUSSAGEN_START, FIGUREN } from './inhalte.js';
+import { setzeEin, hatPlatzhalter } from './platzhalter.js';
 
 export const LIMITS = { name: 14, antwort: 90, bluff: 70, minSpieler: 2, maxSpieler: 8, minRunden: 4, maxRunden: 20 };
 export const MODI = { s: 'Aussage raten (mit Bluffs)', n: 'Person raten', mix: 'Gemischt' };
-const PLATZHALTER = /_{2,}/g;
 
 export class GameError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -19,7 +19,7 @@ const shuffle = (a) => {
   for (let i = a.length - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 };
-export const fill = (s, name) => s.replace(PLATZHALTER, name);
+export const fill = (s, name) => setzeEin(s, name);
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
 const newId = () => randomBytes(6).toString('hex');
 const newToken = () => randomBytes(24).toString('base64url');
@@ -34,7 +34,7 @@ export class Room {
   /**
    * @param {object} o
    * @param {string} o.code Raumcode
-   * @param {() => string[]} [o.getAussagen] liefert die aktuell verfügbaren Aussagen (mit ___)
+   * @param {() => string[]} [o.getAussagen] liefert die aktuell verfügbaren Aussagen (mit NAME)
    * @param {number} [o.graceMs] wie lange ein getrennter Spieler noch als "da" zählt
    * @param {() => void} [o.onChange] wird nach jeder Zustandsänderung aufgerufen
    */
@@ -181,7 +181,7 @@ export class Room {
   #loadAussagen() {
     let list = [];
     try { list = this.getAussagen() || []; } catch { list = []; }
-    list = [...new Set(list.filter((s) => typeof s === 'string' && /_{2,}/.test(s)))];
+    list = [...new Set(list.filter((s) => typeof s === 'string' && hatPlatzhalter(s)))];
     return list.length >= 8 ? list : [...new Set([...list, ...AUSSAGEN_START])];
   }
 

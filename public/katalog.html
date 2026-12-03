@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fragenkatalog · Ratet mal wer</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Bagel+Fat+One&family=Kalam:wght@700&display=swap">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/theme.css">
+</head>
+<body>
+<header class="top"><h1 class="logo"><a href="/" class="logo-link">Ratet mal <span>wer</span></a></h1><div class="roundinfo">Fragenkatalog</div></header>
+<main class="main">
+  <div class="qc"><div class="qh">Fragenkatalog</div><h2>Alle Aussagen</h2>
+    <p class="hint">Schreib <b>NAME</b> an die Stelle, an der im Spiel der Name eines Mitspielers steht, z. B. „Das würde NAME niemals öffentlich zugeben“. Änderungen gelten ab dem nächsten Spielstart.</p></div>
+
+  <div class="panel" id="pw-panel" hidden>
+    <label class="f">Katalog-Passwort<input id="pw" type="password" autocomplete="current-password" placeholder="Zum Bearbeiten, Löschen und Hochladen"></label>
+    <p class="hint">Neue Aussagen hinzufügen geht auch ohne Passwort.</p>
+  </div>
+
+  <div class="panel">
+    <label class="f">Neue Aussage
+      <div class="row"><input id="neu" maxlength="140" placeholder="z. B. Das hortet NAME unter dem Bett" autocomplete="off"><button class="ghost" id="neu-name" type="button" title="Platzhalter einfügen">NAME</button></div></label>
+    <label class="f">Von (optional)<input id="von" maxlength="24" autocomplete="nickname" placeholder="Dein Name"></label>
+    <button id="neu-add" type="button">Hinzufügen</button>
+    <p id="neu-msg" class="err" hidden></p>
+  </div>
+
+  <div class="panel">
+    <b>Excel</b>
+    <p class="hint">Herunterladen, in Excel (oder LibreOffice, Google Tabellen) bearbeiten und wieder hochladen. Spalte A ist die Aussage, B wer sie eingereicht hat, C die ID (bitte nicht ändern, für neue Zeilen leer lassen).</p>
+    <div class="kat-tools">
+      <a class="btnlink" href="/api/katalog/export.xlsx" download>Als Excel herunterladen</a>
+      <select id="modus" aria-label="Wie hochladen?">
+        <option value="ersetzen">Upload ersetzt alles</option>
+        <option value="ergaenzen">Upload ergänzt nur</option>
+      </select>
+      <button id="up-btn" type="button">Excel hochladen …</button>
+      <input id="up" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    </div>
+    <p class="hint" id="modus-hint">Beim Ersetzen fehlen danach alle Aussagen, die nicht in der Tabelle stehen. Der alte Stand wird auf dem Server gesichert.</p>
+    <div id="up-msg" hidden></div>
+  </div>
+
+  <div class="panel">
+    <div class="row"><input id="suche" type="search" placeholder="Suchen …" aria-label="Aussagen durchsuchen"></div>
+    <p class="hint" id="anzahl">Lade …</p>
+    <ul class="kat-list" id="liste"></ul>
+  </div>
+</main>
+<script src="katalog.js" type="module"></script>
+</body>
+</html>

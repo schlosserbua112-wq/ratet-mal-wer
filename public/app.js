@@ -12,8 +12,10 @@ const SESSION_MAX_AGE = 12 * 3600_000;
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const stmt = (s, rep) => String(s).split(/_{2,}/).map(esc).join(rep);
-const fill = (s, n) => String(s).replace(/_{2,}/g, n);
+// Platzhalter für den Spielernamen: NAME (alte Aussagen nutzen noch ___).
+const NAME_RE = /(?<!\p{L})NAME(?!\p{Lu})|_{2,}/u;
+const stmt = (s, rep) => String(s).split(NAME_RE).map(esc).join(rep);
+const fill = (s, n) => String(s).replace(new RegExp(NAME_RE.source, 'gu'), () => n);
 const quote = (s) => '»' + esc(s) + '«';
 
 // ---------- lokaler Speicher (Name, Sitzung für Reconnect) ----------
@@ -137,7 +139,8 @@ function startView() {
   ${errBox()}</div>
   <div class="how"><div><b>Schreiben</b>Ein zufälliger Spieler sieht z. B. „Das kannst du besser als Jonas“ und schreibt eine Antwort.</div>
   <div><b>Bluffen</b>Die anderen sehen Antwort und Namen und erfinden falsche Aussagen, die passen könnten.</div>
-  <div><b>Raten</b>Wer die echte Aussage findet, punktet. Wer andere reinlegt, auch. Im Modus „Person raten“ geht es stattdessen darum, wer gemeint war.</div></div>`;
+  <div><b>Raten</b>Wer die echte Aussage findet, punktet. Wer andere reinlegt, auch. Im Modus „Person raten“ geht es stattdessen darum, wer gemeint war.</div></div>
+  <p class="foot"><a href="/katalog">Fragenkatalog ansehen und bearbeiten</a></p>`;
 }
 
 function lobbyView() {
@@ -159,22 +162,21 @@ function lobbyView() {
 // ---------- Fragenkatalog ----------
 function katalogCount() {
   if (!KA.info) return KA.loading ? 'Lade Katalog …' : '';
-  const e = KA.info.eigene.length;
-  return `Im Katalog: ${KA.info.eingebaut + e} Aussagen, davon ${e} von euch.`;
+  return `Im Katalog: ${KA.info.aussagen.length} Aussagen.`;
 }
 function katalogPreview() {
   const t = KA.draft.trim();
-  if (!/_{2,}/.test(t)) return 'Schreib ___ an die Stelle, wo später der Name steht.';
+  if (!NAME_RE.test(t)) return 'Schreib NAME an die Stelle, wo später der Spielername steht.';
   return 'Vorschau: ' + stmt(t, `<mark>${esc((S && S.me && S.me.name) || 'Jonas')}</mark>`);
 }
 function katalogPanel() {
   if (!KA.info && !KA.loading) loadKatalog();
   return `<div class="panel ka"><label class="f">Eigene Aussage hinzufügen
-    <div class="row"><input id="ka" maxlength="140" placeholder="z. B. Das hortet ___ unter dem Bett" value="${esc(KA.draft)}" autocomplete="off"><button class="ghost" data-act="ka-gap" title="Platzhalter einfügen" aria-label="Platzhalter ___ einfügen">___</button></div></label>
+    <div class="row"><input id="ka" maxlength="140" placeholder="z. B. Das hortet NAME unter dem Bett" value="${esc(KA.draft)}" autocomplete="off"><button class="ghost" data-act="ka-gap" title="Platzhalter einfügen" aria-label="Platzhalter NAME einfügen">NAME</button></div></label>
     <p class="hint" id="kap">${katalogPreview()}</p>
     <button class="ghost" data-act="ka-add"${KA.busy ? ' disabled' : ''}>Zum Katalog hinzufügen</button>
     <p id="kam" class="${KA.ok ? 'hint ok' : 'err'}"${KA.msg ? '' : ' hidden'}>${esc(KA.msg)}</p>
-    <p class="hint" id="kan">${esc(katalogCount())}</p></div>`;
+    <p class="hint"><span id="kan">${esc(katalogCount())}</span> <a href="/katalog" target="_blank" rel="noopener">Alle Aussagen ansehen und bearbeiten, Excel-Export und -Import</a></p></div>`;
 }
 // Nur die Katalog-Zeilen aktualisieren, damit das Eingabefeld nicht neu gebaut wird.
 function updateKatalog() {
@@ -200,7 +202,7 @@ async function addKatalog() {
   try {
     const r = await api('/api/katalog', { text, von: (S && S.me && S.me.name) || LS.n || '' });
     KA.draft = ''; KA.ok = true; KA.msg = 'Gespeichert! Die Aussage kann ab dem nächsten Spielstart drankommen.';
-    if (KA.info) KA.info.eigene.push(r.aussage);
+    if (KA.info) KA.info.aussagen.push(r.aussage);
     const i = $('#ka'); if (i) { i.value = ''; i.focus(); }
   } catch (e) {
     KA.ok = false; KA.msg = e.message;
@@ -223,7 +225,7 @@ function gameView() {
   if (S.phase === 'bluff') {
     if (r.role === 'w') return card(L + ' · Deine Antwort', quote(r.answer), '<p class="hint">Die anderen erfinden jetzt falsche Aussagen, die zu deiner Antwort passen.</p>');
     if (r.myBluff === null) return card(`${L} · Antwort von ${esc(r.writer)}`, quote(r.answer), `<p class="hint">Es geht um <mark>${esc(r.target)}</mark>. Erfinde eine Aussage, die genauso gut passen könnte. Jeder, der darauf reinfällt, bringt dir einen Punkt.</p>`) +
-      `<div class="panel"><input id="tx" maxlength="70" placeholder="z. B. Damit würde ___ angeben"><p class="hint">___ wird automatisch durch „${esc(r.target)}“ ersetzt.</p><div class="row"><button data-act="bluff">Bluff abschicken</button><button class="ghost" data-act="pass">Ohne Bluff weiter</button></div>${errBox()}</div>`;
+      `<div class="panel"><input id="tx" maxlength="70" placeholder="z. B. Damit würde NAME angeben"><p class="hint">NAME wird automatisch durch „${esc(r.target)}“ ersetzt.</p><div class="row"><button data-act="bluff">Bluff abschicken</button><button class="ghost" data-act="pass">Ohne Bluff weiter</button></div>${errBox()}</div>`;
     return card(L + ' · Bluff gespeichert', r.myBluff ? esc(fill(r.myBluff, r.target)) : 'Diesmal ohne Bluff', '<p class="hint">Warte auf die anderen …</p>');
   }
 
@@ -336,7 +338,7 @@ document.addEventListener('click', (e) => {
   if (a === 'ka-gap') {
     const i = $('#ka'); if (!i) return;
     const p = i.selectionStart ?? i.value.length, q = i.selectionEnd ?? p;
-    const pad = (p > 0 && i.value[p - 1] !== ' ' ? ' ' : '') + '___' + (i.value[q] === ' ' ? '' : ' ');
+    const pad = (p > 0 && i.value[p - 1] !== ' ' ? ' ' : '') + 'NAME' + (i.value[q] === ' ' ? '' : ' ');
     i.setRangeText(pad, p, q, 'end'); i.focus();
     KA.draft = i.value; updateKatalog();
     return;

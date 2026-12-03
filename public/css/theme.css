@@ -97,3 +97,18 @@ label.f{font-weight:800}
 .c0{--pc:var(--p0)}.c1{--pc:var(--p1)}.c2{--pc:var(--p2)}.c3{--pc:var(--p3)}.c4{--pc:var(--p4)}.c5{--pc:var(--p5)}.c6{--pc:var(--p6)}.c7{--pc:var(--p7)}
 .opt:disabled{opacity:1}
 .opt:disabled:not(.sel){opacity:.6}
+
+/* Fragenkatalog-Seite */
+a{color:var(--blue);font-weight:700}
+.foot{color:var(--ink-soft);font-weight:600}
+.foot a{color:var(--ink)}
+.kat-item{background:var(--paper);border:2px solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
+.kat-item.neu{background:#fff8dc;border-width:3px}
+.kat-item.ok input{border-color:var(--blue)}
+.kat-item.bad input{border-color:var(--red)}
+.kat-item small{color:var(--ink-soft);font-size:13px;font-weight:700}
+.kat-item .del{font:800 15px/1.2 var(--font-body);background:var(--paper);border-width:2px;box-shadow:0 2px 0 var(--ink)}
+.btnlink{font:800 17px/1.2 var(--font-body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:99px;box-shadow:0 4px 0 var(--ink)}
+.kat-report{color:var(--ink-soft);font-size:15px}
+.ok-msg{color:#1d6b2f;font-weight:800;margin:0}
+.logo-link{color:inherit;text-decoration:none}

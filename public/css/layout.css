@@ -48,3 +48,16 @@ label.f{display:grid;gap:6px}
 .status{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:0 16px 40px;max-width:760px;margin:0 auto}
 .conn{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);padding:10px 18px;z-index:10}
 .small{min-height:32px;padding:2px 10px;margin-left:6px;font-size:14px;vertical-align:middle}
+
+/* Fragenkatalog-Seite */
+.foot{text-align:center;margin:0}
+.kat-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.kat-tools>*{flex:1 1 200px}
+.kat-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.kat-item{display:flex;gap:8px;align-items:center;padding:6px 6px 6px 14px}
+.kat-item input{flex:1 1 auto;padding:8px 10px}
+.kat-item button{min-height:40px;padding:6px 12px;flex:none}
+.kat-item small{flex:none;width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kat-report{margin:0;padding-left:1.2em;max-height:240px;overflow:auto}
+.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 22px;text-decoration:none}
+@media (max-width:560px){.kat-item{flex-wrap:wrap}.kat-item input{flex-basis:100%}.kat-item small{flex:1 1 auto;width:auto}}

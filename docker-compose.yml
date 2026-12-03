@@ -8,6 +8,8 @@ services:
       - PORT=3000
       # Hinter einem Reverse-Proxy: echte Client-IP aus X-Forwarded-For nehmen
       - TRUST_PROXY=1
+      # Passwort zum Bearbeiten, Löschen und Excel-Upload im Fragenkatalog (leer = ohne Passwort)
+      - KATALOG_PASSWORT=${KATALOG_PASSWORT:-}
     ports:
       # Nur lokal erreichbar; der Reverse-Proxy (Caddy/nginx) leitet weiter.
       # Ohne Proxy im LAN: "3000:3000" eintragen.
