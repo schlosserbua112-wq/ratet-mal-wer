@@ -1,0 +1,72 @@
+/* Stil "Spieltisch": Petrol-Tisch, cremefarbene Fragekarte, Koralle + Senfgelb, Bungee + Nunito.
+   Für einen anderen Stil diese Datei ersetzen. Die Klassen stehen in layout.css und app.js. */
+:root{
+  color-scheme:dark;
+  --bg:#0f3d3e; --bg2:#0a2c2d; --field:#082223;
+  --card:#fff8ec; --ink:#1d1a16; --ink-soft:#5b5348;
+  --lt:#f3f7f2; --mu:#9cc3bf;
+  --co:#ff6b4a; --co-ink:#2a0d06; --co-shadow:#9a3420;
+  --ye:#ffd23f; --ye-ink:#7a5b00;
+  --font-display:Bungee,Impact,sans-serif;
+  --font-body:Nunito,system-ui,sans-serif;
+  /* Farben der Spieler-Avatare, in Beitrittsreihenfolge */
+  --p0:#ff6b4a;--p1:#ffd23f;--p2:#5ee6c3;--p3:#7fb3ff;--p4:#ff8fd8;--p5:#b6f36b;--p6:#ffa94d;--p7:#c9a7ff;
+}
+body{background:radial-gradient(circle at 1px 1px,#ffffff12 1px,transparent 1.6px) 0 0/22px 22px,var(--bg);color:var(--lt);font:17px/1.5 var(--font-body)}
+input,textarea,select{font-size:17px;border-radius:12px;border:2px solid #ffffff30;background:var(--field);color:var(--lt)}
+:focus-visible{outline:3px solid var(--ye);outline-offset:2px}
+button{font:800 17px/1.2 var(--font-body);border:0;border-radius:14px;background:var(--co);color:var(--co-ink);box-shadow:0 4px 0 var(--co-shadow)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--co-shadow)}
+button:disabled{opacity:.5;transform:none}
+.ghost{background:transparent;color:var(--lt);box-shadow:inset 0 0 0 2px #ffffff45}
+.ghost:active{box-shadow:inset 0 0 0 2px #ffffff45}
+
+.logo{font:400 clamp(24px,4.4vw,34px)/1 var(--font-display);color:var(--ye)}
+.logo span{color:var(--co)}
+.roundinfo{font-weight:900;color:var(--mu)}
+.chip{background:var(--bg2);border-radius:99px}
+.chip.ok{box-shadow:inset 0 0 0 2px var(--ye)}
+.chip.away{opacity:.45}
+.av{border-radius:50%;font:400 15px var(--font-display);color:var(--ink)}
+.chip b{line-height:1.15;font-size:15px}
+.chip small{font-size:12px;color:var(--mu);line-height:1.1}
+.chip em{font-style:normal;font-weight:900;color:var(--ye);margin-left:2px}
+.chip i{font-style:normal;color:var(--ye);font-weight:900}
+
+.qc{background:var(--card);color:var(--ink);border-radius:22px;box-shadow:0 6px 0 #00000055,0 22px 50px #00000055;transform:rotate(-1deg);animation:deal .4s ease-out}
+.qc::after{content:"";position:absolute;inset:10px;border:2px dashed #1d1a162e;border-radius:14px;pointer-events:none}
+.qh{font-weight:900;font-size:14px;color:#a8432c;margin-bottom:8px}
+.qc h2{font:400 clamp(26px,5.2vw,42px)/1.12 var(--font-display)}
+.qc h2.code{font-size:clamp(48px,12vw,88px);letter-spacing:.08em;color:var(--co)}
+mark{background:var(--ye);color:var(--ink);padding:0 .18em;border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.hint{color:var(--ink-soft)}
+.ans{font-weight:900;font-size:22px}
+.ans span{font-weight:700;font-size:16px;color:var(--ink-soft)}
+@keyframes deal{from{transform:translateY(-26px) rotate(-7deg);opacity:0}}
+
+.panel{background:var(--bg2);border-radius:18px}
+.panel .hint,.muted{color:var(--mu);font-size:15px}
+.ck{font-weight:700}
+.ck small{font-weight:400;color:var(--mu)}
+label.f{font-weight:800}
+.or{color:var(--mu);font-weight:800;font-size:15px}
+.err{color:var(--ye);font-weight:800}
+.share code{background:var(--field);border-radius:10px;font-size:15px;color:var(--lt)}
+
+.opt{background:var(--card);color:var(--ink);box-shadow:0 4px 0 #00000066;line-height:1.35;font-weight:800}
+.opt.sel{background:var(--ye)}
+.opt.ro{background:#ffffff12;color:var(--lt);box-shadow:none}
+.opt small{font-weight:700;color:var(--mu);font-size:13px}
+.rr{background:#ffffff12;border-radius:14px}
+.rr.real{background:var(--ye);color:var(--ink)}
+.rr .tag{font-size:13px;font-weight:900;color:var(--mu)}
+.rr.real .tag{color:var(--ye-ink)}
+.who span{font-size:13px;font-weight:800;background:#00000030;border-radius:99px;padding:2px 10px}
+.pts span{background:var(--co);color:var(--co-ink);font-weight:900;border-radius:99px;padding:4px 12px}
+.rank li{background:#ffffff12;border-radius:12px;font-weight:800}
+.rank li:first-child{background:var(--ye);color:var(--ink);font-size:20px}
+.how div{background:var(--bg2);border-radius:16px}
+.how b{color:var(--ye)}
+.status{color:var(--mu);font-weight:800}
+.conn{background:var(--ye);color:var(--ink);font-weight:800;border-radius:99px;box-shadow:0 6px 20px #00000066}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

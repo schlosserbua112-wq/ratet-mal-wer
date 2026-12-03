@@ -1,0 +1,307 @@
+// Client für "Ratet mal wer". Der Server hält die Spiellogik;
+// hier wird nur angezeigt, was per Server-Sent Events ankommt, und Eingaben per POST geschickt.
+
+const MD = { s: 'Aussage raten (mit Bluffs)', n: 'Person raten', mix: 'Gemischt' };
+const MDH = {
+  s: 'Ihr seht Antwort und Namen, erfindet falsche Aussagen und sucht die echte.',
+  n: 'Ihr seht Aussage und Antwort und ratet, um wen es geht. Zu zweit kommen automatisch Fantasiefiguren dazu.',
+  mix: 'Jede Runde entscheidet der Zufall, ob die Aussage oder die Person geraten wird.',
+};
+const ROUNDS = Array.from({ length: 17 }, (_, i) => i + 4);
+const SESSION_MAX_AGE = 12 * 3600_000;
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const stmt = (s, rep) => String(s).split(/_{2,}/).map(esc).join(rep);
+const fill = (s, n) => String(s).replace(/_{2,}/g, n);
+const quote = (s) => '»' + esc(s) + '«';
+
+// ---------- lokaler Speicher (Name, Sitzung für Reconnect) ----------
+let LS = {};
+try { LS = JSON.parse(localStorage.getItem('rmw') || '{}') || {}; } catch { LS = {}; }
+const saveLS = () => { try { localStorage.setItem('rmw', JSON.stringify(LS)); } catch {} };
+
+let pre = '';
+try { const h = location.hash.slice(1); if (/^[a-z]{4}$/i.test(h)) pre = h.toUpperCase(); } catch {}
+
+// ---------- Zustand ----------
+let sess = null;  // { code, token }
+let S = null;     // letzte Sicht vom Server
+let es = null;    // EventSource
+let err = '';
+let busy = false;
+let lastKey = '';
+let retryTimer = null;
+
+// ---------- Server ----------
+async function api(path, body, token) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  let res;
+  try { res = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body || {}) }); }
+  catch { const e = new Error('Keine Verbindung zum Server.'); e.status = 0; throw e; }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || 'Fehler ' + res.status); e.status = res.status; throw e; }
+  return data;
+}
+
+function act(type, extra = {}) {
+  if (!sess) return;
+  api(`/api/rooms/${sess.code}/action`, { type, ...extra }, sess.token)
+    .then(() => { if (err) { err = ''; redraw(); } })
+    .catch((e) => {
+      if (e.status === 401 || e.status === 404) return dropSession(e.message);
+      err = e.message; redraw();
+    });
+}
+
+function connect() {
+  clearTimeout(retryTimer);
+  if (es) es.close();
+  const url = `/api/rooms/${sess.code}/events?token=${encodeURIComponent(sess.token)}`;
+  es = new EventSource(url);
+  es.onopen = () => { $('#conn').hidden = true; };
+  es.onmessage = (ev) => {
+    try { S = JSON.parse(ev.data); } catch { return; }
+    $('#conn').hidden = true;
+    render();
+  };
+  es.addEventListener('gone', () => dropSession('Du bist nicht mehr in diesem Raum.'));
+  es.onerror = () => {
+    $('#conn').hidden = false;
+    if (es.readyState !== EventSource.CLOSED) return; // Browser verbindet selbst neu
+    // Verbindung endgültig zu: prüfen, ob es Raum und Platz noch gibt.
+    retryTimer = setTimeout(async () => {
+      try { await api(`/api/rooms/${sess.code}/resume`, {}, sess.token); connect(); }
+      catch (e) { if (e.status === 401 || e.status === 404) dropSession(e.message); else connect(); }
+    }, 2000);
+  };
+}
+
+function startSession(code, token) {
+  sess = { code, token };
+  LS.s = { code, token, t: Date.now() };
+  saveLS();
+  try { history.replaceState(null, '', '#' + code.toLowerCase()); } catch {}
+  err = '';
+  connect();
+}
+
+function dropSession(msg) {
+  if (es) es.close();
+  es = null; sess = null; S = null;
+  clearTimeout(retryTimer);
+  delete LS.s; saveLS();
+  $('#conn').hidden = true;
+  err = msg || '';
+  redraw();
+}
+
+async function go(create) {
+  if (busy) return;
+  const n = ($('#nm').value || '').trim().replace(/\s+/g, ' ').slice(0, 14);
+  const c = create ? '' : ($('#cd').value || '').trim().toUpperCase();
+  if (!n) { err = 'Gib dir zuerst einen Namen.'; return redraw(); }
+  if (!create && !/^[A-Z]{4}$/.test(c)) { err = 'Der Raumcode hat 4 Buchstaben.'; return redraw(); }
+  LS.n = n; saveLS();
+  busy = true; err = 'Verbinde …'; redraw();
+  try {
+    const r = await api(create ? '/api/rooms' : `/api/rooms/${c}/join`, { name: n });
+    startSession(r.code, r.token);
+  } catch (e) { err = e.message; }
+  busy = false; redraw();
+}
+
+function leave() {
+  if (!sess) return;
+  if (!confirm('Raum wirklich verlassen? Deine Punkte bleiben dann hier.')) return;
+  act('leave');
+  dropSession('');
+  try { history.replaceState(null, '', location.pathname); } catch {}
+  pre = '';
+}
+
+// ---------- Ansichten ----------
+const card = (label, title, body = '', cls = '') => `<div class="qc"><div class="qh">${label}</div><h2${cls ? ` class="${cls}"` : ''}>${title}</h2>${body}</div>`;
+const errBox = () => (err ? `<p class="err">${esc(err)}</p>` : '');
+
+function startView() {
+  return card('Partyspiel für 2 bis 8', 'Wer schreibt was über wen?', '<p class="hint">Einer bekommt heimlich eine Aussage über einen Mitspieler und schreibt eine Antwort. Die anderen sehen nur die Hälfte und müssen den Rest erraten oder mit Bluffs alle reinlegen.</p>') +
+  `<div class="panel"><label class="f">Dein Name<input id="nm" maxlength="14" autocomplete="nickname" value="${esc(LS.n || '')}" placeholder="z. B. Jonas"></label>
+  ${pre ? '' : '<button data-act="new">Neues Spiel eröffnen</button><div class="or">oder mit Code beitreten</div>'}
+  <div class="row"><input id="cd" maxlength="4" placeholder="ABCD" value="${esc(pre)}" autocapitalize="characters" aria-label="Raumcode"><button class="${pre ? '' : 'ghost'}" data-act="join">Beitreten</button></div>
+  ${pre ? '<button class="ghost" data-act="new">Lieber ein neues Spiel eröffnen</button>' : ''}
+  ${errBox()}</div>
+  <div class="how"><div><b>Schreiben</b>Ein zufälliger Spieler sieht z. B. „Das kannst du besser als Jonas“ und schreibt eine Antwort.</div>
+  <div><b>Bluffen</b>Die anderen sehen Antwort und Namen und erfinden falsche Aussagen, die passen könnten.</div>
+  <div><b>Raten</b>Wer die echte Aussage findet, punktet. Wer andere reinlegt, auch. Im Modus „Person raten“ geht es stattdessen darum, wer gemeint war.</div></div>`;
+}
+
+function lobbyView() {
+  const n = S.players.filter((p) => !p.away).length, host = S.players.find((p) => p.host), st = S.settings;
+  const link = location.origin + location.pathname + '#' + S.code.toLowerCase();
+  return card('Raumcode', esc(S.code), `<p class="hint">Alle öffnen den Link oder geben auf dieser Seite den Code ein. ${n === 1 ? 'Bisher bist nur du da.' : n + ' Spieler sind da.'}</p>`, 'code') +
+  `<div class="panel"><div class="share"><code id="link">${esc(link)}</code><button class="ghost" data-act="copy">Link kopieren</button></div></div>` +
+  (S.isHost
+    ? `<div class="panel"><label class="f">Spielmodus<select id="md">${Object.entries(MD).map(([k, v]) => `<option value="${k}"${k === st.mode ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <p class="hint">${MDH[st.mode]}</p>
+      <label class="f">Runden<select id="rn">${ROUNDS.map((x) => `<option${x === st.rounds ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="ck"><input type="checkbox" id="fk"${st.fakes ? ' checked' : ''}><span>Promis und Fantasiefiguren als Ziele<small>Dann kann es auch um „Toaster-Toni“ oder „Oma Gerda“ gehen. Zu zweit sorgt das für mehr Abwechslung.</small></span></label>
+      <button data-act="start"${n < 2 ? ' disabled' : ''}>${n < 2 ? 'Warte auf Mitspieler …' : 'Spiel starten'}</button></div>`
+    : `<div class="panel"><p>Warte, bis ${esc(host ? host.name : 'der Host')} das Spiel startet …</p><p class="hint">${MD[st.mode]} · ${st.rounds} Runden · Fantasiefiguren ${st.fakes ? 'an' : 'aus'}</p><p class="hint">${MDH[st.mode]}</p></div>`) +
+  (S.note ? `<p class="err">${esc(S.note)}</p>` : '');
+}
+
+function gameView() {
+  const r = S.r, L = `Runde ${S.round} von ${S.rounds}`;
+  if (r.role === 'x' && S.phase !== 'reveal') return card(L, 'Gleich bist du dabei', '<p class="hint">Diese Runde läuft schon. Ab der nächsten spielst du mit.</p>');
+
+  if (S.phase === 'write') {
+    if (r.role === 'w' && !r.answer) return card(L + ' · Nur du siehst diese Karte', stmt(r.statement, `<mark>${esc(r.target)}</mark>`), '<p class="hint">Schreib eine Antwort, die dazu passt. Punkte gibt es nur, wenn manche richtig raten, aber nicht alle. Also nicht zu offensichtlich!</p>') +
+      `<div class="panel"><textarea id="tx" maxlength="90" placeholder="Deine Antwort …"></textarea><button data-act="answer">Antwort abschicken</button>${errBox()}</div>`;
+    if (r.role === 'w') return card(L, quote(r.answer), '<p class="hint">Abgeschickt. Gleich raten die anderen …</p>');
+    return card(L + ' · Geheime Karte', `${esc(r.writer)} schreibt gerade …`, '<p class="hint">… eine Antwort auf eine geheime Aussage über jemanden. Gleich bist du dran.</p>');
+  }
+
+  if (S.phase === 'bluff') {
+    if (r.role === 'w') return card(L + ' · Deine Antwort', quote(r.answer), '<p class="hint">Die anderen erfinden jetzt falsche Aussagen, die zu deiner Antwort passen.</p>');
+    if (r.myBluff === null) return card(`${L} · Antwort von ${esc(r.writer)}`, quote(r.answer), `<p class="hint">Es geht um <mark>${esc(r.target)}</mark>. Erfinde eine Aussage, die genauso gut passen könnte. Jeder, der darauf reinfällt, bringt dir einen Punkt.</p>`) +
+      `<div class="panel"><input id="tx" maxlength="70" placeholder="z. B. Damit würde ___ angeben"><p class="hint">___ wird automatisch durch „${esc(r.target)}“ ersetzt.</p><div class="row"><button data-act="bluff">Bluff abschicken</button><button class="ghost" data-act="pass">Ohne Bluff weiter</button></div>${errBox()}</div>`;
+    return card(L + ' · Bluff gespeichert', r.myBluff ? esc(fill(r.myBluff, r.target)) : 'Diesmal ohne Bluff', '<p class="hint">Warte auf die anderen …</p>');
+  }
+
+  if (S.phase === 'vote') {
+    const top = r.mode === 'n'
+      ? card(`${L} · Antwort von ${esc(r.writer)}`, quote(r.answer), `<p class="hint">Die Aussage war: <b>${stmt(r.statement, '<mark>???</mark>')}</b>. Um wen ging es?</p>`)
+      : card(`${L} · Antwort von ${esc(r.writer)} über ${esc(r.target)}`, quote(r.answer), '<p class="hint">Welche Aussage stand auf der Karte?</p>');
+    const voted = r.myVote !== null;
+    const opts = r.options.map((o, i) => {
+      const t = esc(o.text);
+      if (r.role === 'w') return `<div class="opt ro">${t}${o.real ? '<small>die echte</small>' : ''}</div>`;
+      if (o.mine) return `<div class="opt ro">${t}<small>dein Bluff</small></div>`;
+      return `<button class="opt${r.myVote === i ? ' sel' : ''}" data-act="vote" data-i="${i}"${voted ? ' disabled' : ''}>${t}</button>`;
+    }).join('');
+    return top + `<div class="opts">${opts}</div>` + (r.role === 'w' ? '<p class="muted">Du schaust zu, wie die anderen raten.</p>' : '') + errBox();
+  }
+
+  if (S.phase === 'reveal') return revealView();
+  return '';
+}
+
+function revealView() {
+  const r = S.r;
+  const rows = r.options.map((o) => {
+    const tag = o.kind === 'real' ? 'Die echte' : o.kind === 'bluff' ? 'Bluff von ' + o.author : o.kind === 'decoy' ? 'Köder vom Spiel' : '';
+    return `<div class="rr${o.kind === 'real' ? ' real' : ''}"><b>${esc(o.text)}</b>${tag ? `<span class="tag">${esc(tag)}</span>` : ''}${o.voters.length ? `<div class="who">${o.voters.map((n) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const why = r.writerPoints ? `${r.writer} bekommt Punkte, weil die Antwort nicht zu leicht und nicht zu schwer war.`
+    : r.voters > 1 && r.right === r.voters ? `Zu offensichtlich: Alle lagen richtig, deshalb gibt es keine Punkte für ${r.writer}.`
+    : r.right === 0 && r.voters ? `Zu kryptisch: Niemand lag richtig, deshalb gibt es keine Punkte für ${r.writer}.` : '';
+  return card(`Auflösung · Runde ${S.round} von ${S.rounds}`, stmt(r.statement, `<mark>${esc(r.target)}</mark>`), `<p class="ans">${quote(r.answer)} <span>von ${esc(r.writer)}</span></p>`) +
+  `<div class="rv">${rows}</div><div class="panel"><div class="pts">${r.points.length ? r.points.map(([n, x]) => `<span>+${x} ${esc(n)}</span>`).join('') : '<p>Diese Runde gibt es keine Punkte.</p>'}</div>${why ? `<p class="hint">${esc(why)}</p>` : ''}
+  ${S.isHost ? `<button data-act="next">${r.last ? 'Zum Endergebnis' : 'Nächste Runde'}</button>` : '<p class="hint">Der Host startet gleich die nächste Runde.</p>'}</div>`;
+}
+
+function endView() {
+  const e = S.end, top = e.rank[0];
+  const titles = [e.mindreader && `Gedankenleser: ${esc(e.mindreader.name)} (${e.mindreader.n}× richtig)`, e.bluffer && `Bluff-Profi: ${esc(e.bluffer.name)} (${e.bluffer.n} Leute reingelegt)`].filter(Boolean).join(' · ');
+  return card('Endergebnis', top ? esc(top.name) + ' gewinnt!' : 'Vorbei!', titles ? `<p class="hint">${titles}</p>` : '') +
+  `<ol class="rank">${e.rank.map((p) => `<li><span>${esc(p.name)}</span><span>${p.score} Punkte</span></li>`).join('')}</ol>` +
+  (S.isHost ? '<button data-act="again">Neue Partie</button>' : '<p class="muted">Der Host kann eine neue Partie starten.</p>');
+}
+
+function view() {
+  if (!sess) return startView();
+  if (!S) return card('Raum ' + esc(sess.code), 'Verbinde …', '<p class="hint">Einen Moment.</p>');
+  if (S.phase === 'lobby') return lobbyView();
+  if (S.phase === 'end') return endView();
+  return gameView();
+}
+
+// ---------- Rendern ----------
+function renderBar() {
+  const b = $('#bar');
+  if (!S || !sess) { b.innerHTML = ''; $('#rd').textContent = ''; return; }
+  const inGame = S.phase !== 'lobby' && S.phase !== 'end';
+  $('#rd').innerHTML = (inGame ? `Runde ${S.round} / ${S.rounds} · Raum ${esc(S.code)}` : 'Raum ' + esc(S.code)) + ' <button class="ghost small" data-act="leave" title="Raum verlassen" aria-label="Raum verlassen">✕</button>';
+  b.innerHTML = S.players.map((p) => {
+    const tags = [p.id === S.me.id ? 'du' : '', p.host ? 'Host' : '', p.writer ? 'schreibt' : '', p.waiting ? 'ab nächster Runde' : '', p.away ? 'weg' : ''].filter(Boolean).join(' · ');
+    return `<div class="chip${p.done ? ' ok' : ''}${p.away ? ' away' : ''}"><span class="av" style="background:var(--p${p.color % 8})">${esc(p.name[0].toUpperCase())}</span><span><b>${esc(p.name)}</b>${tags ? `<small>${esc(tags)}</small>` : ''}</span>${p.score !== null ? `<em>${p.score}</em>` : ''}${p.done ? '<i>✓</i>' : ''}</div>`;
+  }).join('');
+}
+
+function renderStatus() {
+  const st = $('#st');
+  if (!S || !S.progress) { st.innerHTML = ''; return; }
+  st.innerHTML = `<span>${S.progress.done} von ${S.progress.need} fertig</span>` + (S.isHost ? '<button class="ghost" data-act="skip">Nicht warten, weiter</button>' : '');
+}
+
+function screenKey() {
+  if (!sess || !S) return JSON.stringify([!!sess, err, pre]);
+  const r = S.r || {};
+  const lobby = S.phase === 'lobby' ? [S.settings, S.isHost, S.players.map((p) => p.name + p.away + p.host).join()] : null;
+  return JSON.stringify([S.phase, S.note, S.isHost, r.id, r.role, r.answer, r.myBluff, r.myVote, lobby, S.end && S.end.rank.length, err]);
+}
+
+function render() {
+  renderBar();
+  const key = screenKey();
+  if (key !== lastKey) {
+    lastKey = key;
+    $('#main').innerHTML = view();
+    const t = $('#tx'); if (t) t.focus();
+  }
+  renderStatus();
+}
+function redraw() { lastKey = ''; render(); }
+
+// ---------- Eingaben ----------
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const a = b.dataset.act;
+  if (a === 'new' || a === 'join') return go(a === 'new');
+  if (a === 'leave') return leave();
+  if (a === 'copy') {
+    const t = $('#link').textContent;
+    navigator.clipboard?.writeText(t).then(() => { b.textContent = 'Kopiert!'; setTimeout(() => { b.textContent = 'Link kopieren'; }, 1500); }, () => {});
+    return;
+  }
+  if (a === 'answer' || a === 'bluff') {
+    const v = (($('#tx') || {}).value || '').trim();
+    if (!v) return;
+    return act(a, { text: v });
+  }
+  if (a === 'vote') return act('vote', { index: +b.dataset.i });
+  if (['start', 'skip', 'next', 'again', 'pass'].includes(a)) return act(a);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.shiftKey) return;
+  const id = e.target.id;
+  if (id === 'nm' || id === 'cd') { e.preventDefault(); go(id === 'nm' && !$('#cd').value.trim()); }
+  else if (id === 'tx') { e.preventDefault(); const b = document.querySelector('[data-act=answer],[data-act=bluff]'); if (b) b.click(); }
+});
+
+document.addEventListener('change', (e) => {
+  if (!S || !S.isHost || S.phase !== 'lobby') return;
+  if (e.target.id === 'md') act('settings', { mode: e.target.value });
+  if (e.target.id === 'rn') act('settings', { rounds: +e.target.value });
+  if (e.target.id === 'fk') act('settings', { fakes: e.target.checked });
+});
+
+window.addEventListener('hashchange', () => {
+  const h = location.hash.slice(1).toUpperCase();
+  if (!sess && /^[A-Z]{4}$/.test(h)) { pre = h; redraw(); }
+});
+
+// ---------- Start: alte Sitzung wieder aufnehmen ----------
+(async () => {
+  render();
+  const s = LS.s;
+  if (s && s.code && s.token && Date.now() - (s.t || 0) < SESSION_MAX_AGE && (!pre || pre === s.code)) {
+    try { await api(`/api/rooms/${s.code}/resume`, {}, s.token); startSession(s.code, s.token); }
+    catch (e) { if (e.status === 401 || e.status === 404) { delete LS.s; saveLS(); } }
+    redraw();
+  }
+})();
